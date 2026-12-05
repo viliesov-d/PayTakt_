@@ -17,7 +17,7 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.get('deleting', false) == false;
     }
     function validProfile() {
-      return request.resource.data.keys().hasOnly(['email', 'displayName', 'theme', 'createdAt', 'lastActiveAt'])
+      return request.resource.data.keys().hasOnly(['email', 'displayName', 'theme', 'createdAt', 'lastActiveAt', 'lastSeenAt', 'lastAppVersion', 'lastPlatform'])
         && request.resource.data.keys().hasAll(['email', 'displayName', 'theme'])
         && request.resource.data.email == request.auth.token.email
         && request.resource.data.displayName is string
@@ -145,6 +145,9 @@ service cloud.firestore {
       allow get: if isUser(uid);
       allow list, delete: if false;
       allow create: if isUser(uid) && validProfile()
+        // Existing profile documents may retain legacy app metadata, but
+        // new clients must not create or forge those obsolete fields.
+        && request.resource.data.keys().hasOnly(['email', 'displayName', 'theme', 'createdAt', 'lastActiveAt'])
         && (!('lastActiveAt' in request.resource.data)
             || request.resource.data.lastActiveAt == request.time);
       allow update: if isUser(uid)

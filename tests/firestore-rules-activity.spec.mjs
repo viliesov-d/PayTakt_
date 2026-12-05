@@ -41,5 +41,36 @@ try{
   await assertSucceeds(updateDoc(doc(bob.firestore(),'users','bob'),{
     lastActiveAt:serverTimestamp(),
   }))
+
+  // Older PayTakt profiles contain these three pre-existing fields.
+  // Updating only lastActiveAt must remain possible without deleting history.
+  await env.withSecurityRulesDisabled(async context=>{
+    await setDoc(doc(context.firestore(),'users','legacy'),{
+      email:'legacy@example.test',displayName:'Legacy',theme:'light',
+      createdAt:Timestamp.fromMillis(1794000000000),
+      lastSeenAt:Timestamp.fromMillis(1794000000000),
+      lastAppVersion:'2.0.0-beta.4',
+      lastPlatform:'web',
+    })
+  })
+  const legacyUser=env.authenticatedContext('legacy',{email:'legacy@example.test'})
+  const legacyRef=doc(legacyUser.firestore(),'users','legacy')
+  await assertSucceeds(updateDoc(legacyRef,{lastActiveAt:serverTimestamp()}))
+  const after=await assertSucceeds(getDoc(legacyRef))
+  assert.equal(after.data().lastPlatform,'web')
+  assert.equal(after.data().lastAppVersion,'2.0.0-beta.4')
+  assert.equal(after.data().lastSeenAt instanceof Timestamp,true)
+  assert.equal(after.data().lastActiveAt instanceof Timestamp,true)
+  // Retaining legacy fields doesn't grant permission to change them.
+  await assertFails(updateDoc(legacyRef,{lastPlatform:'android'}))
+  await assertFails(updateDoc(legacyRef,{lastAppVersion:'fake'}))
+  await assertFails(updateDoc(legacyRef,{lastSeenAt:serverTimestamp()}))
+  // New profiles still must not inject unvalidated legacy telemetry.
+  const newUser=env.authenticatedContext('newuser',{email:'newuser@example.test'})
+  await assertFails(setDoc(doc(newUser.firestore(),'users','newuser'),{
+    email:'newuser@example.test',displayName:'New profile',theme:'system',
+    lastPlatform:'web',
+  }))
+
   console.log('lastActiveAt: server time only, owner-only, existing profile updates unaffected')
 }finally{await env.cleanup()}
