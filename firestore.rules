@@ -17,13 +17,15 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.get('deleting', false) == false;
     }
     function validProfile() {
-      return request.resource.data.keys().hasOnly(['email', 'displayName', 'theme', 'createdAt'])
+      return request.resource.data.keys().hasOnly(['email', 'displayName', 'theme', 'createdAt', 'lastActiveAt'])
         && request.resource.data.keys().hasAll(['email', 'displayName', 'theme'])
         && request.resource.data.email == request.auth.token.email
         && request.resource.data.displayName is string
         && request.resource.data.displayName.size() > 0
         && request.resource.data.displayName.size() <= 70
-        && request.resource.data.theme in ['system', 'light', 'dark'];
+        && request.resource.data.theme in ['system', 'light', 'dark']
+        && (!('lastActiveAt' in request.resource.data)
+            || request.resource.data.lastActiveAt is timestamp);
     }
     function validWorkspace() {
       return request.resource.data.keys().hasOnly(['name', 'kind', 'currency', 'deleting', 'ownerUid', 'createdAt'])
@@ -142,12 +144,18 @@ service cloud.firestore {
     match /users/{uid} {
       allow get: if isUser(uid);
       allow list, delete: if false;
-      allow create: if isUser(uid) && validProfile();
+      allow create: if isUser(uid) && validProfile()
+        && (!('lastActiveAt' in request.resource.data)
+            || request.resource.data.lastActiveAt == request.time);
       allow update: if isUser(uid)
         && validProfile()
         && request.resource.data.email == resource.data.email
         && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['displayName', 'theme']);
+             .hasOnly(['displayName', 'theme', 'lastActiveAt'])
+        // serverTimestamp() resolves to request.time inside Firestore Rules.
+        // Other profiles remain private; clients cannot forge activity times.
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['lastActiveAt'])
+            || request.resource.data.lastActiveAt == request.time);
 
       match /workspaces/{workspaceId} {
         allow get, list: if isUser(uid);
