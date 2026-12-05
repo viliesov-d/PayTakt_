@@ -97,7 +97,7 @@ test('new wizard is integrated and its application is non-destructive',()=>{
 })
 
 test('night and duty presets preserve distinct hours instead of flattening every slot',()=>{
-  const night=previewOnboardingSchedule({...basic(),preset:'day-night-48',anchorDate:'2026-11-01'})
+  const night=previewOnboardingSchedule({...basic(),preset:'day-night-48',anchorDate:'2026-11-01'},new Date(2026,10,1))
   assert.equal(night[0].start,'08:00')
   assert.equal(night[1].start,'20:00')
   assert.equal(night[1].end,'08:00')

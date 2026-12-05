@@ -22,6 +22,8 @@ import {
   onAuthStateChanged, sendEmailVerification, reload, signOut,
 } from 'firebase/auth'
 import { auth, firebaseReady } from './lib/firebase'
+import {ACTIVITY_INTERVAL_MS,shouldRecordActivity} from './lib/activityPolicy'
+import {trackUserActivity} from './lib/activityTracker'
 import {
   createWorkspace, deleteWorkspace, demoShifts, ensureProfile, loadWorkspaces, subscribeTemplates, saveTemplate, deleteTemplate,
   applyMonthlyPattern, shiftHours, shiftCount, validateDay, subscribeShifts, toDateKey, updateProfileTheme,
@@ -1467,6 +1469,46 @@ export default function App(){
     },err=>{if(live){setError(friendlyError(err));setLoading(false)}})
     return()=>{live=false;unsubscribe()}
   },[demo])
+  // Auth sign-in dates are not the same as real foreground usage.
+  // Use the same heartbeat on web and native WebView; never track demo mode.
+  useEffect(()=>{
+    if(!session?.uid||session.demo)return
+    const uid=session.uid
+    const storageKey='paytakt-last-active-write-v1:'+uid
+    let active=true
+    let writing=false
+    let lastAttempt=0
+    const ping=()=>{
+      if(!active||document.visibilityState!=='visible'||
+         (typeof navigator!=='undefined'&&!navigator.onLine)||writing)return
+      const now=Date.now()
+      let lastSuccess=0
+      try{lastSuccess=Number(localStorage.getItem(storageKey))||0}catch{/* optional cache */}
+      if(!shouldRecordActivity(now,lastSuccess)||!shouldRecordActivity(now,lastAttempt))return
+      lastAttempt=now
+      writing=true
+      void trackUserActivity(uid).then(()=>{
+        if(!active)return
+        try{localStorage.setItem(storageKey,String(Date.now()))}catch{/* best effort */}
+      }).catch(()=>{
+        // Telemetry is noncritical. Missing rules must never block login,
+        // calendar editing, offline queue sync or salary calculations.
+      }).finally(()=>{writing=false})
+    }
+    ping()
+    const interval=window.setInterval(ping,ACTIVITY_INTERVAL_MS)
+    window.addEventListener('focus',ping)
+    window.addEventListener('online',ping)
+    document.addEventListener('visibilitychange',ping)
+    return()=>{
+      active=false
+      window.clearInterval(interval)
+      window.removeEventListener('focus',ping)
+      window.removeEventListener('online',ping)
+      document.removeEventListener('visibilitychange',ping)
+    }
+  },[session?.uid,session?.demo])
+
   useEffect(()=>{
     if(!session||!workspace){setShiftsLoaded(false);setConfirmedShiftSnapshot(null);return}
     setConfirmedShiftSnapshot(null)
