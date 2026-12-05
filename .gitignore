@@ -17,3 +17,6 @@ node_modules
 /android/app/release/
 *.jks
 *.keystore
+
+# Local administrative report (contains private users' emails)
+activity-report*.csv
