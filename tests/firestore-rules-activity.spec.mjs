@@ -66,8 +66,9 @@ try{
   await assertFails(updateDoc(legacyRef,{lastAppVersion:'fake'}))
   await assertFails(updateDoc(legacyRef,{lastSeenAt:serverTimestamp()}))
   // New profiles still must not inject unvalidated legacy telemetry.
-  await assertFails(setDoc(doc(legacyUser.firestore(),'users','newprofile'),{
-    email:'legacy@example.test',displayName:'New profile',theme:'system',
+  const newUser=env.authenticatedContext('newuser',{email:'newuser@example.test'})
+  await assertFails(setDoc(doc(newUser.firestore(),'users','newuser'),{
+    email:'newuser@example.test',displayName:'New profile',theme:'system',
     lastPlatform:'web',
   }))
 
