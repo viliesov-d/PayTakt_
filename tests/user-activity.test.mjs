@@ -33,7 +33,7 @@ test('activity profile writes use a server timestamp without changing salary dat
   const app=readFileSync(new URL('../src/App.tsx',import.meta.url),'utf8')
   assert.match(activity,/serverTimestamp\(\)/)
   assert.match(activity,/updateDoc\(doc\(db,'users',uid\)/)
-  assert.match(app,/trackUserActivity\(session\.uid\)/)
+  assert.match(app,/trackUserActivity\(uid\)/)
   assert.match(app,/visibilitychange/)
   assert.match(app,/ACTIVITY_INTERVAL_MS/)
   assert.doesNotMatch(activity,/workspaces|paySettings|shifts|dailyCash/)

@@ -1487,7 +1487,7 @@ export default function App(){
       if(!shouldRecordActivity(now,lastSuccess)||!shouldRecordActivity(now,lastAttempt))return
       lastAttempt=now
       writing=true
-      void trackUserActivity(session.uid).then(()=>{
+      void trackUserActivity(uid).then(()=>{
         if(!active)return
         try{localStorage.setItem(storageKey,String(Date.now()))}catch{/* best effort */}
       }).catch(()=>{
