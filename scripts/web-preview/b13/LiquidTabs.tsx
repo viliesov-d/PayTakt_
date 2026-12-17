@@ -5,9 +5,11 @@ import {navigationKeyIndex, navigationPosition} from '../../../src/lib/navigatio
 import {dockOverlayAlpha, dockOpticalBlurPx} from '../../../src/lib/uiPreferences'
 import {MobileTabs} from '../b12/Navigation'
 import {dockMotion} from './motion'
+import {LensFilters,lensVectors} from '../b14/Lens'
 
 type Props<T extends string> = ComponentProps<typeof MobileTabs<T>>
-type Gesture = {id:number, start:number, index:number, dragging:boolean, first:number, last:number}
+type Gesture = {id:number, start:number, index:number, dragging:boolean, first:number, last:number, tracking?:AbortController}
+const b14 = document.documentElement.dataset.review==='b14'
 
 export function ReviewTabs<T extends string>(props:Props<T>) {
   return props.appearanceStyle==='glass' ? <LiquidTabs {...props}/> : <MobileTabs {...props}/>
@@ -23,6 +25,10 @@ function Refraction({name}:{name:string}) {
     const observer = new ResizeObserver(()=>{
       const w = lens.clientWidth, h = lens.clientHeight
       if (!w || !h) return
+      if (b14) {
+        setMap(lensVectors(w,h))
+        return
+      }
       // With 3 samples per CSS pixel the 26-sample bezel affects just 8.7 px.
       const vectors = makeGlassDisplacementMap(w*3,h*3,h*1.5,undefined,true)
       if (vectors) setMap({...vectors,width:w,height:h})
@@ -31,7 +37,8 @@ function Refraction({name}:{name:string}) {
     return ()=>observer.disconnect()
   },[])
   return <svg ref={ref} className="pt-optical-defs" width="0" height="0" focusable="false">
-    {map && <defs>
+    {map && b14 && <LensFilters name={name} map={map}/>}
+    {map && !b14 && <defs>
       <filter id={name+'-back'} x="0" y="0" width="100%" height="100%" colorInterpolationFilters="sRGB">
         <feImage href={map.dataUrl} width={map.width} height={map.height} result="vectors"/>
         <feDisplacementMap in="SourceGraphic" in2="vectors" scale="-26" xChannelSelector="R" yChannelSelector="G"/>
@@ -63,16 +70,27 @@ function LiquidTabs<T extends string>({items,activeId,dockTransparency,dockBlur,
   useLayoutEffect(()=>{
     const controller = dockMotion(host.current!,count,selected.current)
     motion.current = controller
+    let viewportWidth = window.innerWidth
     const cancel = ()=>{
       if (!gesture.current) return
+      gesture.current.tracking?.abort()
       gesture.current = null
       controller.settle(selected.current,'cancel')
     }
+    const resize = ()=>{
+      // Mobile browser chrome can change height during a drag without moving the tabs horizontally.
+      if (!b14 || viewportWidth!==window.innerWidth) cancel()
+      viewportWidth = window.innerWidth
+    }
     window.addEventListener('blur',cancel)
-    window.addEventListener('resize',cancel)
+    window.addEventListener('resize',resize)
+    window.addEventListener('pagehide',cancel)
     return ()=>{
+      gesture.current?.tracking?.abort()
+      gesture.current = null
       window.removeEventListener('blur',cancel)
-      window.removeEventListener('resize',cancel)
+      window.removeEventListener('resize',resize)
+      window.removeEventListener('pagehide',cancel)
       controller.dispose()
     }
   },[count])
@@ -89,10 +107,20 @@ function LiquidTabs<T extends string>({items,activeId,dockTransparency,dockBlur,
       return r.left+r.width/2
     }
     gesture.current = {id:e.pointerId,start:e.clientX,index,dragging:false,first:center(buttons[0]),last:center(buttons[count-1])}
+    if (b14) {
+      // Capture can be lost while the finger is still down. Track this one
+      // pointer across the page, including releases outside the dock.
+      const tracking = new AbortController()
+      gesture.current.tracking = tracking
+      const options = {capture:true,passive:true,signal:tracking.signal}
+      window.addEventListener('pointermove',move,options)
+      window.addEventListener('pointerup',end,options)
+      window.addEventListener('pointercancel',end,options)
+    }
     try {e.currentTarget.setPointerCapture(e.pointerId)} catch { /* implicit capture on touch screens */ }
     motion.current?.press(index)
   }
-  function move(e:PointerEvent<HTMLElement>) {
+  function move(e:Pick<PointerEvent,'clientX'|'pointerId'>) {
     const g = gesture.current
     if (!g || g.id!==e.pointerId) return
     const dx = e.clientX-g.start
@@ -104,9 +132,10 @@ function LiquidTabs<T extends string>({items,activeId,dockTransparency,dockBlur,
     const x = e.clientX-grab*Math.max(0,1-Math.abs(dx)/64)
     motion.current?.move(navigationPosition(x,g.first,g.last,count))
   }
-  function end(e:PointerEvent<HTMLElement>) {
+  function end(e:Pick<PointerEvent,'clientX'|'pointerId'|'type'>) {
     const g = gesture.current
     if (!g || g.id!==e.pointerId) return
+    g.tracking?.abort()
     gesture.current = null
     if (e.type!=='pointerup') {
       motion.current?.settle(active,'cancel')
@@ -121,16 +150,18 @@ function LiquidTabs<T extends string>({items,activeId,dockTransparency,dockBlur,
   const ink = <span className="b13-ink">{items.map(({id,label,icon})=>
     <span key={id} className="b13-item">{icon}<span>{label}</span></span>)}</span>
   return <nav ref={host} className="pt-web-slider b13-dock" aria-label="Навігація PayTakt"
-    onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}
+    {...(!b14 && {onPointerMove:move,onPointerUp:end,onPointerCancel:end,onLostPointerCapture:end})}
     onContextMenu={e=>e.preventDefault()}
     style={{'--tint':dockOverlayAlpha(dockTransparency),'--frost':dockOpticalBlurPx(dockBlur)+'px',
-      '--rim':`url("#${filterId}")`,'--refraction':`url("#${filterId}-back")`} as CSSProperties}>
+      '--rim':`url("#${filterId}")`,'--refraction':`url("#${filterId}-back")`,
+      '--rail':b14 ? `url("#${filterId}-rail")` : undefined} as CSSProperties}>
     <span className="b13-surface" aria-hidden="true">
       <span className="b13-bar"><OpticalGlass dock reflectiveRim radius={32} strength={30}/></span>
-      <span className="b13-plain">{ink}</span>
+      <span className="b13-plain">{b14 && <span className="b14-rail"/>}{ink}</span>
       <span className="b13-lens">
         <Refraction name={filterId}/>
         <span className="b13-crystal"/>
+        {b14 && <span className="b14-reflection"><span className="b14-rail"/></span>}
         <span className="b13-image">{ink}</span>
       </span>
     </span>

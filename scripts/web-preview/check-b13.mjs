@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import {createRequire} from 'node:module'
 const {chromium,webkit} = createRequire(import.meta.url)('playwright')
 const origin = 'http://127.0.0.1:3000'
+const b14 = process.argv.includes('--b14')
+const design = b14 ? 'b14' : 'b13'
 const browser = process.env.WEBKIT_PATH
   ? await webkit.launch({executablePath:process.env.WEBKIT_PATH})
   : await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium'})
@@ -19,8 +21,8 @@ async function check(width,height,colorScheme) {
     errors.push('external request')
     return route.abort()
   })
-  await page.goto(origin+'/?design=b13')
-  await page.locator('html[data-review=b13][data-ui-style=glass] .calendar-month-highlights').waitFor()
+  await page.goto(origin+'/?design='+design)
+  await page.locator('html[data-review='+design+'][data-ui-style=glass] .calendar-month-highlights').waitFor()
   const nav = page.locator('.b13-dock')
   const buttons = nav.getByRole('button')
   const button = i=>buttons.nth(i)
@@ -56,6 +58,24 @@ async function check(width,height,colorScheme) {
   assert.ok(await nav.locator('.b13-lens .b13-item').first().evaluate(e=>
     e.getBoundingClientRect().height>1.1*document.querySelector('.b13-plain .b13-item').getBoundingClientRect().height))
   const history = await page.evaluate(()=>window.history.length)
+  if (b14) {
+    // Leaving the dock vertically, then hiding the browser toolbar, used to
+    // drop the drag. Neither should select another page or end the gesture.
+    await page.mouse.move(width-2,start.y-180)
+    await page.setViewportSize({width,height:height-46})
+    await page.mouse.move(2,start.y-240)
+    await page.waitForFunction(x=>{
+      const b = document.querySelector('.b13-lens').getBoundingClientRect()
+      return b.height>71 && b.left+b.width/2<x+3
+    },start.x)
+    await page.setViewportSize({width,height})
+    await page.mouse.move(finish.x,height-2)
+    await page.waitForFunction(x=>{
+      const b = document.querySelector('.b13-lens').getBoundingClientRect()
+      return b.height>71 && b.left+b.width/2>x-3
+    },finish.x)
+    assert.equal(await button(0).getAttribute('aria-current'),'page')
+  }
   for (const index of [.5,1.5,1,2]) {
     await move(index)
     await page.waitForFunction(i=>{
@@ -70,6 +90,13 @@ async function check(width,height,colorScheme) {
     if (index===.5) {
       assert.notEqual(await nav.locator('.b13-image').evaluate(e=>getComputedStyle(e).filter),'none')
       assert.notEqual(await nav.locator('.b13-plain').evaluate(e=>getComputedStyle(e).clipPath),'none')
+      if (b14) {
+        const reflected = nav.locator('.b14-reflection')
+        assert.match(await reflected.evaluate(e=>getComputedStyle(e).filter),/-rail/)
+        const rail = await reflected.locator('.b14-rail').boundingBox()
+        const actual = await nav.locator('.b13-plain .b14-rail').boundingBox()
+        for (const key of ['x','y','width','height']) assert.ok(Math.abs(rail[key]-actual[key])<1,'panel alignment')
+      }
     }
     assert.equal(await button(0).getAttribute('aria-current'),'page')
     assert.ok(await page.locator('.calendar-panel').isVisible())
@@ -116,16 +143,24 @@ async function check(width,height,colorScheme) {
   // Chromium's input protocol also lets us interrupt an actual touch stream.
   if (!process.env.WEBKIT_PATH && width===390) {
     const touch = await context.newCDPSession(page)
-    const send = (type,x)=>touch.send('Input.dispatchTouchEvent',{
-      type, touchPoints:x===undefined ? [] : [{x,y:start.y}],
+    const send = (type,x,y=start.y)=>touch.send('Input.dispatchTouchEvent',{
+      type, touchPoints:x===undefined ? [] : [{x,y}],
     })
     await send('touchStart',start.x+step)
-    await send('touchMove',finish.x)
+    await send('touchMove',finish.x,b14 ? start.y-235 : start.y)
     await page.waitForFunction(x=>document.querySelector('.b13-lens').getBoundingClientRect().left>x,start.x+step)
     await send('touchCancel')
     await settled(1)
     await send('touchStart',start.x+step)
-    await send('touchMove',finish.x)
+    if (b14) {
+      await send('touchMove',2,start.y-125)
+      await send('touchMove',width-2,start.y-340)
+      await page.waitForFunction(x=>{
+        const r = document.querySelector('.b13-lens').getBoundingClientRect()
+        return r.left+r.width/2>x-3 && r.height>70
+      },finish.x)
+      assert.equal(await button(1).getAttribute('aria-current'),'page')
+    } else await send('touchMove',finish.x)
     await send('touchEnd')
     await settled(2)
     await button(1).tap()
@@ -149,10 +184,10 @@ async function check(width,height,colorScheme) {
   await page.locator('.pt-settings-quick-appearance').click()
   for (const key of ['blur','transparency']) {
     const input = page.locator('#appearance-dock-'+key)
-    const read = ()=>nav.locator('.pt-dock-glass').evaluate(e=>{
-      const s = getComputedStyle(e)
-      return [s.backgroundColor,s.backdropFilter].join(' ')
-    })
+    const read = ()=>nav.evaluate(e=>[
+      getComputedStyle(e.querySelector('.b14-rail') ?? e.querySelector('.pt-dock-glass')).backgroundColor,
+      getComputedStyle(e.querySelector('.pt-dock-glass')).backdropFilter,
+    ].join(' '))
     const before = await read()
     await input.press('Home')
     await page.waitForFunction(id=>document.getElementById(id).value==='0','appearance-dock-'+key)
@@ -166,9 +201,10 @@ async function check(width,height,colorScheme) {
   assert.equal(await nav.count(),0)
   // Compare the saved style in another tab, keeping the first emulator stream open.
   const previous = await context.newPage()
-  await previous.goto(origin+'/?design=b12')
-  await previous.locator('html[data-review=b12][data-ui-style=glass] .b12-dock').waitFor()
-  assert.equal(await previous.locator('.b13-dock').count(),0)
+  const baseline = b14 ? 'b13' : 'b12'
+  await previous.goto(origin+'/?design='+baseline)
+  await previous.locator('html[data-review='+baseline+'][data-ui-style=glass] .'+baseline+'-dock').waitFor()
+  assert.equal(await previous.locator(b14 ? '.b14-rail' : '.b13-dock').count(),0)
   assert.deepEqual(errors,[])
   await context.close()
   console.log(width,colorScheme,'OK · heights',resting.height,raised.height.toFixed(1),'· intermediate positions',middle.size)

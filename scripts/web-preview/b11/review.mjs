@@ -4,7 +4,7 @@
 export function review(source, id, replaceOnce) {
   const edit = (from, to) => { source = replaceOnce(source, from, to) }
   const active = `const reviewId = document.documentElement.dataset.review
-    const b13 = reviewId === 'b13'
+    const b13 = reviewId === 'b13' || reviewId === 'b14'
     const b12 = b13 || reviewId === 'b12'
     const b11 = b12 || reviewId === 'b11'
   `

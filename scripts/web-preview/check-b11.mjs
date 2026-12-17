@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {createRequire} from 'node:module'
 const {chromium} = createRequire(import.meta.url)('playwright')
 const origin = 'http://127.0.0.1:3000'
-const design = process.argv.includes('--b13') ? 'b13' : process.argv.includes('--b12') ? 'b12' : 'b11'
+const design = ['b14','b13','b12'].find(id=>process.argv.includes('--'+id)) ?? 'b11'
 const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium'})
 
 async function check(width) {
@@ -25,10 +25,22 @@ async function check(width) {
   const find = selector=>page.locator(selector)
   const button = name=>page.getByRole('button',{name,exact:true})
   const nav = n=>find('nav:visible button:visible').nth(n).click()
-  const fits = async()=>assert.deepEqual(await page.evaluate(()=>{
-    const elements = document.querySelectorAll('html,.study-period,.cal-day,.study-row,.study-night,dialog,.study-body,.calendar-panel,.appearance-styles')
-    return [...elements].filter(el=>el.clientWidth && el.scrollWidth>el.clientWidth+1).map(el=>el.className || el.tagName)
-  }), [], 'overflow at '+width)
+  const fits = async()=>{
+    assert.deepEqual(await page.evaluate(()=>{
+      const elements = document.querySelectorAll('html,.study-period,.cal-day,.study-row,.study-night,dialog,.study-body,.calendar-panel,.appearance-styles')
+      return [...elements].filter(el=>el.clientWidth && el.scrollWidth>el.clientWidth+1).map(el=>el.className || el.tagName)
+    }), [], 'overflow at '+width)
+    if (design==='b14') assert.deepEqual(await page.evaluate(()=>{
+      if (document.documentElement.dataset.uiStyle!=='glass') return []
+      // Navigation hit areas sit over one painted surface. The logo is a wordmark.
+      const elements = document.querySelectorAll('button:not(nav button,.zmina-brand-home),.zmina-primary-nav,.theme-switch')
+      return [...elements].filter(el=>{
+        if (!el.offsetWidth) return false
+        const style = getComputedStyle(el)
+        return style.backgroundImage==='none' && /rgba|\//.test(style.backgroundColor)
+      }).map(el=>el.className)
+    }), [], 'transparent controls at '+width)
+  }
   const motion = (selector, expected)=>find(selector).first().evaluate(e=>getComputedStyle(e).animationName)
     .then(name=>assert.equal(name,detailed ? expected : 'none',selector+' at '+width))
   const day = n=>find('.cal-day').nth(n-1)
