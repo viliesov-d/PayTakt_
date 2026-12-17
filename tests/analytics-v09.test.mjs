@@ -44,3 +44,23 @@ test('never count planned overtime as worked pay',()=>{
  assert.equal(x.workedHours,0)
  assert.equal(x.result.gross,0)
 })
+
+test('earliest selectable months omit unsupported accrual periods but keep valid payouts',()=>{
+ const days=[shift('1900-01-02')]
+ for(const month of ['1900-01','1900-02','1900-03']){
+   const events=payoutsInMonth(days,month,settings,{},{})
+   assert.equal(events.length,month==='1900-01'?1:3)
+   assert.ok(events.every(event=>event.sourceMonth>='1900-01'))
+ }
+ assert.equal(payoutsInMonth(days,'1900-01',settings,{},{})[0].amount,80000)
+})
+
+test('an impossible stored date cannot crash the weekly chart or produce a partial salary',()=>{
+ const days=[shift('2021-02-01'),shift('2021-02-31')]
+ const metrics=buildMonthAnalytics(days,'2021-02',settings)
+ assert.equal(metrics.workedDays,1)
+ assert.equal(metrics.result,null)
+ assert.equal(metrics.forecast,null)
+ assert.match(metrics.payError,/дат/)
+ assert.equal(days.length,2)
+})

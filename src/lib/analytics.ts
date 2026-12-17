@@ -49,7 +49,11 @@ export function buildMonthAnalytics(shifts:readonly Shift[],month:string,setting
     const planned=settings?countsTowardMonthlyNorm(s,settings):(s.plannedWorkday??hasWork(s))
     const plannedMinutes=planned?(s.plannedMinutes??(hasWork(s)?Math.round(segmentHours(s)*60):0)):0
     const plannedDayHours=plannedMinutes/60
-    const week=Math.floor((Number(s.date.slice(-2))+offset-1)/7)
+    // Old Rules admitted impossible dates. Skip only the chart entry.
+    // The unfiltered input still goes to calculatePay, which reports the error.
+    const day=Number(s.date.slice(8))
+    if(!Number.isInteger(day)||day<1||day>monthDays)continue
+    const week=Math.floor((day+offset-1)/7)
     const item=weeks[week]
     if(dayType==='off')offDays++
     else if(dayType==='vacation')vacationDays++
@@ -94,6 +98,7 @@ export function payoutsInMonth(shifts:readonly Shift[],viewMonth:string,settings
   const events:PayoutMarker[]=[]
   for(let back=0;back<=3;back++){
     const earningMonth=shiftMonth(viewMonth,-back)
+    if(earningMonth<'1900-01'||earningMonth>'2100-12')continue
     const matching=settings.paymentRules.filter(rule=>rule.enabled&&paymentDate(earningMonth,rule.monthOffset,rule.day).startsWith(viewMonth))
     if(!matching.length)continue
     const analytics=buildMonthAnalytics(shifts,earningMonth,settings,salesByMonth[earningMonth]??0,unitsByMonth[earningMonth]??0,performance,goals[earningMonth]??performance.defaultTarget,cashByMonth[earningMonth]??0,dailyWages)
