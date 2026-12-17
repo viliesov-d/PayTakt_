@@ -1212,7 +1212,7 @@ export default function App(){
   const [offlineQueue,setOfflineQueue]=useState<OfflineEdit[]>([])
   const [offlineError,setOfflineError]=useState('')
   const [offlineSyncing,setOfflineSyncing]=useState(false)
-  const syncingRef=useRef(false)
+  const syncingRef=useRef('')
   const activeUidRef=useRef('')
   const [serverShifts,setShifts]=useState<Shift[]>([])
   const [confirmedShiftSnapshot,setConfirmedShiftSnapshot]=useState<{workspaceId:string;shifts:Shift[]}|null>(null)
@@ -1281,8 +1281,8 @@ export default function App(){
   },[session?.uid,session?.demo])
 
   const flushNow=useCallback(async function syncQueuedEdits(uid:string){
-    if(!uid||syncingRef.current||typeof navigator!=='undefined'&&!navigator.onLine)return
-    syncingRef.current=true
+    if(!uid||auth?.currentUser?.uid!==uid||syncingRef.current===uid||typeof navigator!=='undefined'&&!navigator.onLine)return
+    syncingRef.current=uid
     if(activeUidRef.current===uid)setOfflineSyncing(true)
     try{
       await flushOfflineQueue(uid,()=>{
@@ -1293,7 +1293,7 @@ export default function App(){
     }catch(error){
       if(activeUidRef.current===uid)setOfflineError(friendlyError(error))
     }finally{
-      syncingRef.current=false
+      if(syncingRef.current===uid)syncingRef.current=''
       if(activeUidRef.current===uid){
         setOfflineSyncing(false)
         try{
@@ -1438,15 +1438,25 @@ export default function App(){
   },[appearance])
   useEffect(()=>{
     if(demo || !auth){setLoading(false);return}
+    // A profile or workspace read may finish after logout or another sign-in.
+    // Unsubscribing alone does not cancel a callback already awaiting Firestore.
     let live=true
+    let generation=0
     const unsubscribe=onAuthStateChanged(auth,async user=>{
-      if(!live)return
-      if(!user){setAccountingCurrency('UAH');setSession(null);setWorkspace(null);setWorkspaces([]);setEmailVerified(false);setLoading(false);return}
-      setLoading(true);setError('')
+      if(!live||auth?.currentUser?.uid!==user?.uid)return
+      const request=++generation
+      const current=()=>request===generation&&auth?.currentUser?.uid===user?.uid
+      setSession(null);setWorkspace(null);setWorkspaces([]);setEmailVerified(false)
+      setPayLoaded(false);setShiftsLoaded(false);setOfflineQueue([]);setOfflineSyncing(false)
+      setSetupPayDraft(null);setDeleteTarget(null);setCreateOpen(false);setForceWizard(false)
+      setWorkspaceMenu(false);setMobileMenu(false);setVerificationMessage('')
+      setAccountingCurrency('UAH');setError('')
+      if(!user){setLoading(false);return}
+      setLoading(true)
       try{
         setEmailVerified(user.emailVerified)
         const profile=await ensureProfile(user)
-        if(!live)return
+        if(!current())return
         const userSession={uid:user.uid,email:user.email||'',name:profile.name,demo:false}
         setSession(userSession)
         if(profile.theme==='light'||profile.theme==='dark'||profile.theme==='system'){
@@ -1454,8 +1464,9 @@ export default function App(){
           try{localStorage.setItem('paytakt-theme',profile.theme)}catch{/* local setting optional */}
         }
         let list=await loadWorkspaces(user.uid)
+        if(!current())return
         if(!list.length){const personal=await createWorkspace(user.uid,'personal','Мій особистий простір');list=[personal]}
-        if(!live)return
+        if(!current())return
         setWorkspaces(list)
         let wanted=''
         try{wanted=localStorage.getItem(`paytakt-workspace:${user.uid}`)||''}catch{/* optional */}
@@ -1465,9 +1476,9 @@ export default function App(){
         // Persist initial selection as well as explicit menu choices. Without this,
         // a refreshed session may choose a different workspace from unordered reads.
         try{localStorage.setItem(`paytakt-workspace:${user.uid}`,selectedWorkspace.id)}catch{/* optional */}
-      }catch(err){if(live)setError(friendlyError(err))}finally{if(live)setLoading(false)}
-    },err=>{if(live){setError(friendlyError(err));setLoading(false)}})
-    return()=>{live=false;unsubscribe()}
+      }catch(err){if(current())setError(friendlyError(err))}finally{if(current())setLoading(false)}
+    },err=>{if(live){generation++;setError(friendlyError(err));setLoading(false)}})
+    return()=>{live=false;generation++;unsubscribe()}
   },[demo])
   // Auth sign-in dates are not the same as real foreground usage.
   // Use the same heartbeat on web and native WebView; never track demo mode.
@@ -1696,7 +1707,13 @@ export default function App(){
     if(session?.demo){setDemo(false);setSession(null);setWorkspaces([]);setWorkspace(null);setShifts([]);setPaySettings(null);setSalesByMonth({});setUnitsByMonth({});return}
     if(auth){try{await signOut(auth)}catch(e){setError(friendlyError(e))}}
   }
-  const selectWorkspace=(w:Workspace)=>{setAccountingCurrency(w.currency??'UAH');setPayLoaded(false);setShiftsLoaded(false);setSetupPayDraft(null);setWorkspace(w);setWorkspaceMenu(false);setMobileMenu(false);setForceWizard(false);setPage('calendar');try{localStorage.setItem(`paytakt-workspace:${session?.uid}`,w.id)}catch{/* optional */}}
+  const selectWorkspace=(w:Workspace)=>{
+    // Selecting the current ID does not restart the snapshot subscriptions.
+    if(w.id!==workspace?.id){setPayLoaded(false);setShiftsLoaded(false)}
+    setAccountingCurrency(w.currency??'UAH');setSetupPayDraft(null);setWorkspace(w)
+    setWorkspaceMenu(false);setMobileMenu(false);setForceWizard(false);setPage('calendar')
+    try{localStorage.setItem(`paytakt-workspace:${session?.uid}`,w.id)}catch{/* optional */}
+  }
   const removeWorkspace=async(target:Workspace)=>{
     if(!session)throw Error('Увійди в акаунт')
     if(workspaces.length<2)throw Error('Спочатку створи інший робочий простір.')
