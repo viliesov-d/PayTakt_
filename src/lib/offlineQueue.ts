@@ -20,6 +20,7 @@ export type OfflineEdit={
   server?:OfflineValue
 }
 const prefix='paytakt-offline-v1:'
+const maxEntries=2000
 const validKind=(k:unknown):k is OfflineKind=>k==='shifts'||k==='dailyCash'||k==='dailyWages'
 const validDate=(date:unknown)=>typeof date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(date)
 const idFor=(workspaceId:string,kind:OfflineKind,date:string)=>`${workspaceId}/${kind}/${date}`
@@ -38,7 +39,8 @@ export function readOfflineQueue(uid:string):OfflineEdit[]{
   if(!raw)return []
   let items:unknown
   try{items=JSON.parse(raw)}catch{throw Error('Локальна черга пошкоджена. Не видаляй дані застосунку; збережи резервну копію.')}
-  if(!Array.isArray(items)||items.length>2000||items.some(v=>{
+  // Older clients could persist 2001 entries. Let those queues drain.
+  if(!Array.isArray(items)||items.length>maxEntries+1||items.some(v=>{
     if(!v||typeof v!=='object')return true
     const e=v as OfflineEdit
     return typeof e.workspaceId!=='string'||!e.workspaceId||!validKind(e.kind)||
@@ -65,8 +67,9 @@ export function enqueueOffline(
   // Re-editing a queued day must keep its ORIGINAL server baseline. Otherwise
   // an unrelated edit on another device could go unnoticed.
   const existing=index<0?null:items[index]
+  if(!existing&&items.length>=maxEntries)throw Error('Черга заповнена. Синхронізуй локальні зміни перед новим записом.')
   const nextEntry:OfflineEdit={
-    id,workspaceId,kind,date,before:existing?.before??before,next,
+    id,workspaceId,kind,date,before:existing?existing.before:before,next,
     state:existing?.state==='conflict'?'conflict':'pending',
     revision:(existing?.revision??0)+1,
     ...(existing?.state==='conflict'?{server:existing.server,error:existing.error}:{})
@@ -91,8 +94,14 @@ export function finalizeOfflineEdit(uid:string,committed:OfflineEdit):OfflineEdi
   const items=readOfflineQueue(uid)
   const index=items.findIndex(e=>e.id===committed.id)
   if(index<0)return items
-  if(items[index].revision===committed.revision)items.splice(index,1)
-  else if(items[index].revision>committed.revision){
+  const current=items[index]
+  // Revisions restart at 1 after removal. A late acknowledgement from
+  // another tab must not clear or rebase a different edit for the same date.
+  if(JSON.stringify(current.before)!==JSON.stringify(committed.before))return items
+  if(current.revision===committed.revision){
+    if(JSON.stringify(current.next)!==JSON.stringify(committed.next))return items
+    items.splice(index,1)
+  }else if(current.revision>committed.revision){
     // The earlier value was committed, so it becomes the new server baseline.
     items[index]={...items[index],before:committed.next,revision:items[index].revision+1}
   }

@@ -89,3 +89,37 @@ test('failed writes can be retried without losing their original baseline',()=>w
   assert.equal(items[0].before,500)
   assert.equal(items[0].next,600)
 }))
+
+test('re-editing a new record cannot adopt a concurrent server write as its baseline',()=>withStorage(()=>{
+  for(const kind of ['dailyWages','dailyCash','shifts']){
+    const date='2026-11-05'
+    const local=kind==='shifts'?shift(date):100
+    const remote=kind==='shifts'?shift(date,'worked'):200
+    enqueueOffline('u','w',kind,date,null,local)
+    const edits=enqueueOffline('u','w',kind,date,remote,null)
+    assert.equal(edits.find(e=>e.kind===kind).before,null)
+  }
+}))
+
+test('late duplicate acknowledgement cannot remove a new edit with a reused revision',()=>withStorage(()=>{
+  const date='2026-11-05'
+  const [first]=enqueueOffline('u','w','dailyWages',date,null,100)
+  finalizeOfflineEdit('u',first)
+  enqueueOffline('u','w','dailyWages',date,100,200)
+  const pending=finalizeOfflineEdit('u',first)
+  assert.equal(pending.length,1)
+  assert.equal(pending[0].next,200)
+  assert.equal(pending[0].before,100)
+}))
+
+test('a full queue stays readable and editable when another record is rejected',()=>withStorage(store=>{
+  const [first]=enqueueOffline('u','w','dailyCash','2026-11-05',null,100)
+  const entries=Array.from({length:2000},(_,i)=>({...first,workspaceId:'w'+i,id:'w'+i+'/dailyCash/'+first.date}))
+  store.set('paytakt-offline-v1:u',JSON.stringify(entries))
+  assert.throws(()=>enqueueOffline('u','w','dailyCash',first.date,null,200))
+  assert.equal(readOfflineQueue('u').length,2000)
+  assert.equal(enqueueOffline('u','w0','dailyCash',first.date,null,0)[0].next,0)
+  store.set('paytakt-offline-v1:u',JSON.stringify([...entries,first]))
+  assert.equal(readOfflineQueue('u').length,2001)
+  assert.equal(finalizeOfflineEdit('u',first).length,2000)
+}))
