@@ -56,8 +56,12 @@ await build({
     buildEnd(err) {
       if (!err && replaced.size !== 4) throw Error('Preview isolation failed')
     },
-    transformIndexHtml(html) {
-      return replaceOnce(html, '<title>PayTakt', '<title>Тест A1 · PayTakt')
+    transformIndexHtml: {
+      order: 'pre',
+      handler(html) {
+        const titled = replaceOnce(html, '<title>PayTakt', '<title>Тест A1 · PayTakt')
+        return replaceOnce(titled, entry, '/scripts/web-preview/entry.ts')
+      },
     },
   }],
 })
