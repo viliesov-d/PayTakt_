@@ -1,15 +1,20 @@
 /** Optional daily cash ledger. Amounts are integer minor units of the workspace currency; they are NOT wages.
  * Zero can be stored; an absent record is different from recorded zero cash.
  */
-import {segmentHours,type Shift} from './calendar.ts'
-import {calendarSalaryNorm,type PaySettings} from './salary.ts'
+import {plannedShiftMinutes,segmentHours,type Shift} from './calendar.ts'
+import {calendarSalaryNorm,countsTowardMonthlyNorm,type PaySettings} from './salary.ts'
 export type DailyCash = {date:string;amount:number}
 export type CashPreferences = {enabled:boolean;useForSales:boolean}
 export const defaultCashPreferences:CashPreferences={enabled:false,useForSales:false}
 const DATE=/^(19\d\d|20\d\d|2100)-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/
+// A ledger key is a civil date. Local noon may lie on another UTC day.
+export function isLedgerDate(date:string):boolean{
+  if(!DATE.test(date))return false
+  const parsed=new Date(date+'T00:00:00Z')
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0,10)===date
+}
 export function validateDailyCash(record:DailyCash):void{
-  if(!record || !DATE.test(record.date) || Number.isNaN(Date.parse(record.date+'T12:00:00')) ||
-    new Date(record.date+'T12:00:00').toISOString().slice(0,10)!==record.date ||
+  if(!record || !isLedgerDate(record.date) ||
     !Number.isSafeInteger(record.amount) || record.amount<0 || record.amount>100_000_000_000)
     throw Error('Каса: введи коректну дату та суму від 0 до 1 млрд одиниць валюти простору.')
 }
@@ -66,6 +71,8 @@ export function estimatedDailyBaseWage(date:string,shifts:readonly Shift[],setti
     : {days:settings.monthlyNormDays,minutes:settings.monthlyNormDays*settings.monthlyBaseMinutesPerDay}
   if(settings.monthlyAccrualBasis==='days')return norm.days>0?Math.round(settings.monthlySalary/norm.days):null
   const paidMinutes=Math.max(0,Math.round(regularHours*60)-(settings.overtimeEntryMode==='marked'?(shift.overtimeMinutes??0):0))
-  const cap=settings.monthlyNormSource==='calendar'?(shift.plannedMinutes??0):settings.monthlyBaseMinutesPerDay
+  const cap=settings.monthlyNormSource==='calendar'
+    ? (countsTowardMonthlyNorm(shift,settings)?plannedShiftMinutes(shift):0)
+    : settings.monthlyBaseMinutesPerDay
   return norm.minutes>0?Math.round(settings.monthlySalary*Math.min(paidMinutes,cap)/norm.minutes):null
 }

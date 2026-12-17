@@ -239,7 +239,7 @@ function CalendarPage({ shifts, confirmedShifts, queuedShiftEdits, workspace, te
     let shiftSaved=false
     let savedShift:Shift|null=null
     try{
-      const next=markWorkedForDailyPay({...draft,id:date,date,plannedMinutes:draft.plannedMinutes??0})
+      const next=markWorkedForDailyPay({...draft,id:date,date})
       pendingButtonDay.current=next
       setInstantDay(next)
       setDraft(next)
@@ -494,7 +494,7 @@ function CalendarPage({ shifts, confirmedShifts, queuedShiftEdits, workspace, te
     try{
       // The planned norm is independent from actually worked and overtime hours.
       // Changing worked time must never silently increase the salary denominator.
-      await onSave({...draft,id:selected,date:selected,plannedMinutes:draft.plannedMinutes??0})
+      await onSave({...draft,id:selected,date:selected})
     }
     catch(err){setStatus(friendlyError(err))}finally{setBusy(false)}
   }

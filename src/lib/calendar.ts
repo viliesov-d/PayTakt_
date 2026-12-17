@@ -59,6 +59,12 @@ export function segmentHours(s: Pick<AdditionalShift, 'start' | 'end' | 'breakMi
   if (minutes <= 0) minutes += 1440 // Clock-only estimate; DST requires a later timezone-aware engine.
   return Math.max(0, (minutes - s.breakMinutes) / 60)
 }
+// Old workdays have no stored norm. Freeze the original primary shift on
+// read, before the editor can change worked hours. Zero is an explicit value.
+export function plannedShiftMinutes(s:Shift):number{
+  const scheduled=s.plannedWorkday??((s.dayType??'work')==='work')
+  return s.plannedMinutes??(scheduled?Math.round(segmentHours(s)*60):0)
+}
 export function shiftHours(s: Shift): number {
   if (s.dayType && s.dayType !== 'work') return 0
   return segmentHours(s) + (s.additionalShifts || []).reduce((sum,part)=>sum+segmentHours(part),0)

@@ -129,7 +129,9 @@ export function makeOnboardingPaySettings(d:OnboardingDraft):PaySettings{
     throw Error('Коефіцієнт понаднормових: від 100% до 1000%.')
   if(d.mode==='per_unit'&&(!d.unitName.trim()||d.unitName.trim().length>40))throw Error('Назви одиницю роботи (наприклад, доставка).')
   const rules:PaymentRule[]=defaultPaymentRules.map(rule=>({...rule}))
-  if(d.payout==='fixed'){
+  if(d.payout==='split'){
+    rules[0]={...rules[0],day:d.advanceDay}
+  }else if(d.payout==='fixed'){
     const advance=hryvniasToKopeks(d.advance)
     rules[0]={...rules[0],method:'fixed',amount:advance,day:d.advanceDay}
   }else if(d.payout==='all'){

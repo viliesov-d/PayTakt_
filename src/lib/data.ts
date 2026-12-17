@@ -6,7 +6,7 @@ import {
 import type { User } from 'firebase/auth'
 import { db, auth } from './firebase'
 import { validatePattern, isProtectedPatternDay, samePatternDay, type GeneratedCalendarDay, type PatternApplyMode, type PatternApplySummary, type ScheduleTemplate, type PatternDay } from './schedule'
-import { validateDay, shiftHours, segmentHours, validateOvertimePreset, type OvertimePreset } from './calendar'
+import { validateDay, plannedShiftMinutes, validateOvertimePreset, type OvertimePreset } from './calendar'
 import type { Shift } from './calendar'
 export { segmentHours, shiftHours, shiftCount, workedHours, validateDay } from './calendar'
 export type { DayType, ShiftKind, AdditionalShift, Shift, OvertimeExtra, OvertimePreset } from './calendar'
@@ -35,7 +35,7 @@ export function dayPayload(s: Shift) {
     status:s.status, note:s.note, dayType:s.dayType??'work',
     kind:s.kind??'regular', additionalShifts:s.additionalShifts??[],
     overtimeMinutes:s.overtimeMinutes??0, ...(s.overtimeExtra?{overtimeExtra:s.overtimeExtra}:{}), plannedWorkday:s.plannedWorkday??((s.dayType??'work')==='work'),
-    plannedMinutes:s.plannedMinutes??((s.dayType??'work')==='work'?Math.round((shiftHours(s)-(s.additionalShifts||[]).reduce((v,x)=>v+segmentHours(x),0))*60):0),
+    plannedMinutes:plannedShiftMinutes(s),
     updatedAt:serverTimestamp(),
   }
 }
@@ -174,7 +174,7 @@ export async function deleteWorkspace(uid:string, workspaceId:string):Promise<vo
 /** Consistent decoding for listeners and transactional conflict checks. */
 export function decodeShift(id:string,raw:Record<string,unknown>):Shift{
   const item=raw as Record<string,any>
-      return {
+      const shift:Shift={
         id,
         date: String(item.date || id),
         start: String(item.start || '09:00'),
@@ -200,7 +200,9 @@ export function decodeShift(id:string,raw:Record<string,unknown>):Shift{
           kind: extra.kind==='replacement' ? 'replacement' as const : extra.kind==='regular' ? 'regular' as const : 'extra' as const,
           note:String(extra.note||''),
         })) : [],
-      } as Shift
+      }
+      shift.plannedMinutes=plannedShiftMinutes(shift)
+      return shift
 }
 export function comparableShift(shift:Shift|null):string|null{
   if(shift===null)return null
@@ -488,7 +490,7 @@ export async function saveMonthlyUnits(workspaceId:string,record:MonthlyUnits):P
 }
 
 // Optional daily cash; stored separately from shifts and salary so other professions remain unaffected.
-import {validateDailyCash,validateCashPreferences,defaultCashPreferences,type DailyCash,type CashPreferences} from './dailyCash'
+import {isLedgerDate,validateDailyCash,validateCashPreferences,defaultCashPreferences,type DailyCash,type CashPreferences} from './dailyCash'
 export type {DailyCash,CashPreferences} from './dailyCash'
 export function subscribeDailyCash(workspaceId:string,onChange:(records:DailyCash[])=>void,onError:(e:Error)=>void):Unsubscribe{
   if(!db)return ()=>undefined
@@ -577,8 +579,7 @@ export async function removeMonthlyTarget(workspaceId:string,month:string):Promi
 // Day-specific personal base wage (optional). Does not duplicate the daily cash ledger.
 export type DailyWage={date:string;amount:number}
 export function validateDailyWage(record:DailyWage):void{
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(record.date)||!Number.isSafeInteger(record.amount)||record.amount<0||record.amount>100_000_000_000 ||
-    Number.isNaN(Date.parse(record.date+'T12:00:00')) || new Date(record.date+'T12:00:00').toISOString().slice(0,10)!==record.date)
+  if(!isLedgerDate(record.date)||!Number.isSafeInteger(record.amount)||record.amount<0||record.amount>100_000_000_000)
     throw Error('Введи правильну дату й суму заробітку за день.')
 }
 export function subscribeDailyWages(workspaceId:string,onChange:(value:Record<string,number>)=>void,onError:(e:Error)=>void):Unsubscribe{

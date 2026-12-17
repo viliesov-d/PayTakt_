@@ -6,7 +6,7 @@ import {calculatePayWithPerformance,type PerformanceSettings} from '../lib/perfo
 import {PerformanceRulesEditor} from './PerformanceRulesEditor'
 import {SmoothPayAccordion} from './SmoothPayAccordion'
 import {PaymentScheduleEditor} from './PaymentScheduleEditor'
-import {calculatePaymentForecast} from '../lib/payments'
+import {calculatePaymentForecast,firstHalfOnlyShifts} from '../lib/payments'
 import {defaultPaySettings,moneyUA,validatePaySettings,validateMonthlySales,type PaySettings,type CustomRule,type MonthlySales,type MonthlyUnits,type BandPeriod,validateMonthlyUnits,allocateBands,calendarSalaryNorm} from '../lib/salary'
 
 type RuleProps={workspaceName:string;shifts:Shift[];settings:PaySettings|null;loaded:boolean;demo:boolean;onSave:(settings:PaySettings)=>Promise<void>;performance:PerformanceSettings;onSavePerformance:(settings:PerformanceSettings)=>Promise<void>;onApplyZmina:()=>Promise<void>}
@@ -177,8 +177,7 @@ export function PayPageV5({workspaceName,shifts,settings,loaded,demo,salesFromCa
     if(!current||!settings)return null
     try{
       const firstHalf=performance.manualDailyPay?
-        calculatePayWithPerformance(shifts.map(s=>s.date.slice(0,7)===month&&s.date.slice(-2)>'15'?
-          {...s,status:'planned' as const,additionalShifts:s.additionalShifts?.map(x=>({...x,status:'planned' as const}))}:s),month,settings,
+        calculatePayWithPerformance(firstHalfOnlyShifts(shifts,month),month,settings,
           {month,amount:0},{month,count:0},performance,0,0,dailyWages):undefined
       return {value:calculatePaymentForecast(shifts,month,settings,current,firstHalf),error:''}
     }
