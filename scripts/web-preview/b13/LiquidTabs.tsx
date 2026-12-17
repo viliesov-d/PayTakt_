@@ -1,0 +1,148 @@
+import {useId, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type PointerEvent} from 'react'
+import {OpticalGlass} from '../../../src/components/OpticalGlass'
+import {makeGlassDisplacementMap, type GlassMap} from '../../../src/lib/glassOptics'
+import {navigationKeyIndex, navigationPosition} from '../../../src/lib/navigationSlider'
+import {dockOverlayAlpha, dockOpticalBlurPx} from '../../../src/lib/uiPreferences'
+import {MobileTabs} from '../b12/Navigation'
+import {dockMotion} from './motion'
+
+type Props<T extends string> = ComponentProps<typeof MobileTabs<T>>
+type Gesture = {id:number, start:number, index:number, dragging:boolean, first:number, last:number}
+
+export function ReviewTabs<T extends string>(props:Props<T>) {
+  return props.appearanceStyle==='glass' ? <LiquidTabs {...props}/> : <MobileTabs {...props}/>
+}
+
+// SVG filters on the glyphs work independently of support for SVG backdrop
+// filters. Only the curved rim separates the colours. The centre stays sharp.
+function Refraction({name}:{name:string}) {
+  const ref = useRef<SVGSVGElement>(null)
+  const [map,setMap] = useState<GlassMap|null>(null)
+  useLayoutEffect(()=>{
+    const lens = ref.current!.parentElement!
+    const observer = new ResizeObserver(()=>{
+      const w = lens.clientWidth, h = lens.clientHeight
+      if (!w || !h) return
+      // With 3 samples per CSS pixel the 26-sample bezel affects just 8.7 px.
+      const vectors = makeGlassDisplacementMap(w*3,h*3,h*1.5,undefined,true)
+      if (vectors) setMap({...vectors,width:w,height:h})
+    })
+    observer.observe(lens)
+    return ()=>observer.disconnect()
+  },[])
+  return <svg ref={ref} className="pt-optical-defs" width="0" height="0" focusable="false">
+    {map && <defs>
+      <filter id={name+'-back'} x="0" y="0" width="100%" height="100%" colorInterpolationFilters="sRGB">
+        <feImage href={map.dataUrl} width={map.width} height={map.height} result="vectors"/>
+        <feDisplacementMap in="SourceGraphic" in2="vectors" scale="-26" xChannelSelector="R" yChannelSelector="G"/>
+      </filter>
+      <filter id={name} x="0" y="0" width="100%" height="100%" colorInterpolationFilters="sRGB">
+        <feImage href={map.dataUrl} width={map.width} height={map.height} result="vectors"/>
+        <feDisplacementMap in="SourceGraphic" in2="vectors" scale="-14" xChannelSelector="R" yChannelSelector="G" result="near"/>
+        <feFlood floodColor="#28dfff" floodOpacity=".74"/>
+        <feComposite in2="near" operator="in" result="aqua"/>
+        <feDisplacementMap in="SourceGraphic" in2="vectors" scale="-5" xChannelSelector="R" yChannelSelector="G" result="far"/>
+        <feFlood floodColor="#a042ff" floodOpacity=".62"/>
+        <feComposite in2="far" operator="in" result="violet"/>
+        <feDisplacementMap in="SourceGraphic" in2="vectors" scale="-10" xChannelSelector="R" yChannelSelector="G" result="core"/>
+        <feMerge><feMergeNode in="aqua"/><feMergeNode in="violet"/><feMergeNode in="core"/></feMerge>
+        <feGaussianBlur stdDeviation=".26"/>
+      </filter>
+    </defs>}
+  </svg>
+}
+
+function LiquidTabs<T extends string>({items,activeId,dockTransparency,dockBlur,onSelect}:Props<T>) {
+  const host = useRef<HTMLElement>(null)
+  const motion = useRef<ReturnType<typeof dockMotion>|null>(null)
+  const gesture = useRef<Gesture|null>(null)
+  const filterId = 'pt-rim-'+useId().replace(/[^a-zA-Z0-9_-]/g,'')
+  const active = items.findIndex(t=>t.id===activeId)
+  const count = items.length
+  const selected = useRef(active)
+  useLayoutEffect(()=>{
+    const controller = dockMotion(host.current!,count,selected.current)
+    motion.current = controller
+    const cancel = ()=>{
+      if (!gesture.current) return
+      gesture.current = null
+      controller.settle(selected.current,'cancel')
+    }
+    window.addEventListener('blur',cancel)
+    window.addEventListener('resize',cancel)
+    return ()=>{
+      window.removeEventListener('blur',cancel)
+      window.removeEventListener('resize',cancel)
+      controller.dispose()
+    }
+  },[count])
+  useLayoutEffect(()=>{
+    selected.current = active
+    if (!gesture.current) motion.current?.settle(active)
+  },[active])
+
+  function down(e:PointerEvent<HTMLButtonElement>,index:number) {
+    if (!e.isPrimary || e.button!==0 || gesture.current) return
+    const buttons = host.current!.querySelectorAll('button')
+    const center = (button:HTMLButtonElement)=>{
+      const r = button.getBoundingClientRect()
+      return r.left+r.width/2
+    }
+    gesture.current = {id:e.pointerId,start:e.clientX,index,dragging:false,first:center(buttons[0]),last:center(buttons[count-1])}
+    try {e.currentTarget.setPointerCapture(e.pointerId)} catch { /* implicit capture on touch screens */ }
+    motion.current?.press(index)
+  }
+  function move(e:PointerEvent<HTMLElement>) {
+    const g = gesture.current
+    if (!g || g.id!==e.pointerId) return
+    const dx = e.clientX-g.start
+    if (!g.dragging && Math.abs(dx)<7) return
+    g.dragging = true
+    // Blend away the initial finger offset so grabbing the far edge of the
+    // capsule never makes it jump to the touch point.
+    const grab = g.start - (g.first + (g.last-g.first)*g.index/Math.max(1,count-1))
+    const x = e.clientX-grab*Math.max(0,1-Math.abs(dx)/64)
+    motion.current?.move(navigationPosition(x,g.first,g.last,count))
+  }
+  function end(e:PointerEvent<HTMLElement>) {
+    const g = gesture.current
+    if (!g || g.id!==e.pointerId) return
+    gesture.current = null
+    if (e.type!=='pointerup') {
+      motion.current?.settle(active,'cancel')
+      return
+    }
+    const next = g.dragging ? Math.round(navigationPosition(e.clientX,g.first,g.last,count)) : g.index
+    motion.current?.settle(next,next===active ? 'align' : 'change')
+    // A touch after a swipe can end without a compatibility click. Commit
+    // both kinds of pointer gesture here. Keyboard/AT clicks have detail 0.
+    onSelect(items[next].id)
+  }
+  const ink = <span className="b13-ink">{items.map(({id,label,icon})=>
+    <span key={id} className="b13-item">{icon}<span>{label}</span></span>)}</span>
+  return <nav ref={host} className="pt-web-slider b13-dock" aria-label="Навігація PayTakt"
+    onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}
+    onContextMenu={e=>e.preventDefault()}
+    style={{'--tint':dockOverlayAlpha(dockTransparency),'--frost':dockOpticalBlurPx(dockBlur)+'px',
+      '--rim':`url("#${filterId}")`,'--refraction':`url("#${filterId}-back")`} as CSSProperties}>
+    <span className="b13-surface" aria-hidden="true">
+      <span className="b13-bar"><OpticalGlass dock reflectiveRim radius={32} strength={30}/></span>
+      <span className="b13-plain">{ink}</span>
+      <span className="b13-lens">
+        <Refraction name={filterId}/>
+        <span className="b13-crystal"/>
+        <span className="b13-image">{ink}</span>
+      </span>
+    </span>
+    {items.map(({id,label},i)=><button key={id} type="button" aria-label={label}
+      aria-current={active===i?'page':undefined} onPointerDown={e=>down(e,i)}
+      onClick={e=>{if (e.detail===0) onSelect(id)}}
+      onKeyDown={e=>{
+        const next = navigationKeyIndex(e.key,i,count)
+        if (next===null) return
+        e.preventDefault()
+        host.current!.querySelectorAll('button')[next].focus()
+        onSelect(items[next].id)
+      }}/>)}
+  </nav>
+}

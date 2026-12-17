@@ -1,0 +1,182 @@
+// Exercise real controls on the isolated, seeded preview. No changes to shifts.
+import assert from 'node:assert/strict'
+import {createRequire} from 'node:module'
+const {chromium,webkit} = createRequire(import.meta.url)('playwright')
+const origin = 'http://127.0.0.1:3000'
+const browser = process.env.WEBKIT_PATH
+  ? await webkit.launch({executablePath:process.env.WEBKIT_PATH})
+  : await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium'})
+
+async function check(width,height,colorScheme) {
+  const context = await browser.newContext({viewport:{width,height},colorScheme,isMobile:true,hasTouch:true,
+    locale:'uk-UA',timezoneId:'Europe/Kyiv'})
+  const page = await context.newPage()
+  const errors = []
+  page.setDefaultTimeout(8000)
+  page.on('pageerror',err=>errors.push(err.name))
+  await context.route('**/*',route=>{
+    if (new URL(route.request().url()).origin===origin) return route.continue()
+    errors.push('external request')
+    return route.abort()
+  })
+  await page.goto(origin+'/?design=b13')
+  await page.locator('html[data-review=b13][data-ui-style=glass] .calendar-month-highlights').waitFor()
+  const nav = page.locator('.b13-dock')
+  const buttons = nav.getByRole('button')
+  const button = i=>buttons.nth(i)
+  const lens = nav.locator('.b13-lens')
+  const center = async el=>{
+    const r = await el.boundingBox()
+    return {x:r.x+r.width/2,y:r.y+r.height/2}
+  }
+  const settled = async i=>page.waitForFunction(index=>{
+    const nav = document.querySelector('.b13-dock')
+    const button = nav?.querySelectorAll('button')[index]
+    if (button?.getAttribute('aria-current')!=='page') return false
+    const a = button.getBoundingClientRect(), b = nav.querySelector('.b13-lens').getBoundingClientRect()
+    return Math.abs(a.x+a.width/2-b.x-b.width/2)<.65 && Math.abs(b.height-53)<.2
+  },i)
+  await settled(0)
+  assert.equal(await buttons.count(),3)
+  for (const [i,title] of ['Календар','Мої гроші','Налаштування'].entries()) {
+    assert.equal(await button(i).getAttribute('aria-label'),title)
+    assert.ok((await button(i).boundingBox()).height>=44)
+  }
+  const start = await center(button(0)), finish = await center(button(2))
+  const step = (finish.x-start.x)/2
+  const move = index=>page.mouse.move(start.x+index*step,start.y)
+  const resting = await lens.boundingBox()
+  await move(0)
+  await page.mouse.down()
+  await page.waitForFunction(()=>document.querySelector('.b13-lens').getBoundingClientRect().height>=72)
+  const raised = await lens.boundingBox()
+  const bar = await nav.locator('.b13-bar').boundingBox()
+  assert.ok(raised.width>resting.width*1.15 && raised.height<77 && raised.x>0)
+  assert.ok(raised.x<bar.x && raised.y<bar.y && raised.y+raised.height>bar.y+bar.height)
+  assert.ok(await nav.locator('.b13-lens .b13-item').first().evaluate(e=>
+    e.getBoundingClientRect().height>1.1*document.querySelector('.b13-plain .b13-item').getBoundingClientRect().height))
+  const history = await page.evaluate(()=>window.history.length)
+  for (const index of [.5,1.5,1,2]) {
+    await move(index)
+    await page.waitForFunction(i=>{
+      const b = document.querySelector('.b13-lens').getBoundingClientRect()
+      // The visual track widens while the actual hit targets stay put.
+      const icons = document.querySelectorAll('.b13-plain .b13-item')
+      const a = icons[Math.floor(i)].getBoundingClientRect()
+      const z = icons[Math.ceil(i)].getBoundingClientRect()
+      const x = (a.left+a.right+z.left+z.right)/4
+      return Math.abs(b.x+b.width/2-x)<2
+    },index)
+    if (index===.5) {
+      assert.notEqual(await nav.locator('.b13-image').evaluate(e=>getComputedStyle(e).filter),'none')
+      assert.notEqual(await nav.locator('.b13-plain').evaluate(e=>getComputedStyle(e).clipPath),'none')
+    }
+    assert.equal(await button(0).getAttribute('aria-current'),'page')
+    assert.ok(await page.locator('.calendar-panel').isVisible())
+  }
+  const right = await nav.locator('.b13-lens .b13-item span').last().boundingBox()
+  assert.ok(right.x+right.width<width && right.width<raised.width-8)
+  await page.mouse.up()
+  await settled(2)
+  await page.locator('.pt-settings-home').waitFor()
+  assert.equal(await page.evaluate(()=>window.history.length),history+1,'drag commits once')
+
+  // Sample one and the same lens throughout a tap. A page transition on its
+  // own cannot produce any intermediate positions or a raised silhouette.
+  const recording = lens.evaluate(async node=>{
+    const samples = []
+    const until = performance.now()+1100
+    while (performance.now()<until) {
+      await new Promise(resolve=>requestAnimationFrame(resolve))
+      const r = node.getBoundingClientRect()
+      samples.push([r.x+r.width/2,r.height])
+    }
+    return samples
+  })
+  await button(0).tap()
+  const samples = await recording
+  await settled(0)
+  const middle = new Set(samples.filter(([x])=>x>start.x+2 && x<finish.x-2).map(([x])=>Math.round(x)))
+  assert.ok(middle.size>=2,'tap jumped '+JSON.stringify(samples))
+  assert.ok(samples.some(([,h])=>h>56),'tap lift')
+  assert.ok(samples.every(([x])=>x>start.x-12 && x<finish.x+12),'overshoot')
+  await button(2).tap()
+  await page.waitForTimeout(65)
+  await button(1).tap()
+  await settled(1)
+  await button(1).press('End')
+  await settled(2)
+  await button(2).press('ArrowLeft')
+  await settled(1)
+  await button(0).press('Space')
+  await settled(0)
+  await button(1).press('Enter')
+  await settled(1)
+
+  // Chromium's input protocol also lets us interrupt an actual touch stream.
+  if (!process.env.WEBKIT_PATH && width===390) {
+    const touch = await context.newCDPSession(page)
+    const send = (type,x)=>touch.send('Input.dispatchTouchEvent',{
+      type, touchPoints:x===undefined ? [] : [{x,y:start.y}],
+    })
+    await send('touchStart',start.x+step)
+    await send('touchMove',finish.x)
+    await page.waitForFunction(x=>document.querySelector('.b13-lens').getBoundingClientRect().left>x,start.x+step)
+    await send('touchCancel')
+    await settled(1)
+    await send('touchStart',start.x+step)
+    await send('touchMove',finish.x)
+    await send('touchEnd')
+    await settled(2)
+    await button(1).tap()
+    await settled(1)
+    await touch.detach()
+  }
+
+  // Orientation change during a press must not route or leave the lens raised.
+  await move(1)
+  await page.mouse.down()
+  await move(0)
+  await page.setViewportSize({width:width+30,height})
+  await settled(1)
+  await page.mouse.up()
+  await settled(1)
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await button(0).tap()
+  await settled(0)
+  await button(0).press('End')
+  await settled(2)
+  await page.locator('.pt-settings-quick-appearance').click()
+  for (const key of ['blur','transparency']) {
+    const input = page.locator('#appearance-dock-'+key)
+    const read = ()=>nav.locator('.pt-dock-glass').evaluate(e=>{
+      const s = getComputedStyle(e)
+      return [s.backgroundColor,s.backdropFilter].join(' ')
+    })
+    const before = await read()
+    await input.press('Home')
+    await page.waitForFunction(id=>document.getElementById(id).value==='0','appearance-dock-'+key)
+    assert.notEqual(before,await read(),key)
+  }
+  await page.locator('.appearance-gradient-option').nth(1).click()
+  await page.locator('html[data-ui-gradient=on]').waitFor()
+  assert.match(await lens.evaluate(el=>getComputedStyle(el,'::before').backgroundImage),/linear-gradient/)
+  await page.locator('.appearance-style-card.is-soft').click()
+  await page.locator('.b12-dock').waitFor()
+  assert.equal(await nav.count(),0)
+  // Compare the saved style in another tab, keeping the first emulator stream open.
+  const previous = await context.newPage()
+  await previous.goto(origin+'/?design=b12')
+  await previous.locator('html[data-review=b12][data-ui-style=glass] .b12-dock').waitFor()
+  assert.equal(await previous.locator('.b13-dock').count(),0)
+  assert.deepEqual(errors,[])
+  await context.close()
+  console.log(width,colorScheme,'OK · heights',resting.height,raised.height.toFixed(1),'· intermediate positions',middle.size)
+}
+
+try {
+  await check(390,844,'light')
+  await check(320,600,'dark')
+} finally {
+  await browser.close()
+}

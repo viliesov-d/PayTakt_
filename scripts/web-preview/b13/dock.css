@@ -1,0 +1,98 @@
+/* The targets never scale or move. Only the artwork above them responds to pressure. */
+.b13-dock {display:none}
+@media(max-width:880px) {
+  .b13-dock {
+    --accent:#007aff;--ink:#07080c;--wash:255 255 255;--shade:28 34 52;
+    --selection:rgb(0 0 12 / .098);--rim-light:#fff;--rim-dark:#12142142;
+    --pt-dock-optical-blur:var(--frost);
+    position:fixed;inset:auto 20px calc(var(--dock-bottom) + 7px);z-index:65;
+    display:flex;padding:0 6px;height:63px;max-width:560px;margin-inline:auto;
+    touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;
+    -webkit-tap-highlight-color:transparent;
+  }
+  :root[data-theme=dark] .b13-dock {
+    --accent:#62adff;--ink:#fcfcff;--wash:29 33 40;--shade:0 2 10;
+    --selection:rgb(255 255 255 / .14);--rim-light:#ffffffb5;--rim-dark:#1219279e;
+  }
+  .b13-dock button {
+    appearance:none;position:relative;flex:1;min-width:0;border:0;border-radius:50px;
+    background:transparent;box-shadow:none;padding:0;cursor:pointer;touch-action:none;
+    -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+  }
+  .b13-dock button:focus-visible {outline:2px solid var(--accent);outline-offset:-2px}
+  .b13-surface,.b13-bar,.b13-plain,.b13-ink,.b13-lens,.b13-crystal,.b13-image {
+    position:absolute;inset:0;pointer-events:none;
+  }
+  .b13-surface {color:var(--ink)}
+  .b13-bar {
+    border-radius:99px;
+    box-shadow:0 0 0 .5px var(--rim-dark),0 4px 15px rgb(var(--shade) / .09),0 10px 30px rgb(var(--shade) / .045);
+  }
+  :root[data-ui-style=glass] .b13-dock .b13-bar .pt-dock-glass {
+    border:0;border-radius:inherit;
+    background:linear-gradient(to right,transparent,rgb(var(--wash) / .61) 17% 83%,transparent),
+      rgb(var(--wash) / calc(.4 + var(--tint)*.8));
+    box-shadow:inset 0 1px 1px var(--rim-light),inset 0 -1px 1px var(--rim-light),inset 0 0 14px rgb(var(--shade) / .04);
+    -webkit-backdrop-filter:blur(calc(var(--frost)*5)) saturate(1.65);
+    backdrop-filter:blur(calc(var(--frost)*5)) saturate(1.65);
+  }
+  :root[data-ui-style=glass] .b13-dock .b13-bar .pt-dock-glass::before {
+    border:none;background:linear-gradient(97deg,transparent 3%,rgb(var(--wash) / .26) 31%,transparent);
+  }
+  :root[data-ui-style=glass] .b13-dock .b13-bar .pt-dock-glass::after,.b13-bar .pt-dock-sheen {display:none}
+  .b13-ink {
+    display:flex;align-items:center;padding-inline:6px;transform-origin:0 0;
+  }
+  .b13-item {
+    display:flex;flex:1;min-width:0;flex-direction:column;align-items:center;justify-content:center;
+    font:600 clamp(10px,2.8vw,11px)/1.15 -apple-system,BlinkMacSystemFont,Arial,sans-serif;
+    letter-spacing:-.012em;white-space:nowrap;gap:2px;
+  }
+  .b13-item svg {width:28px;height:28px;stroke-width:2.05;transform-origin:center}
+  .b13-lens {
+    inset:0 auto auto 0;transform-origin:0 0;height:calc(100% + 8px);border-radius:99px;
+    background:color-mix(in srgb,var(--selection) calc((1 - var(--lift))*100%),transparent);
+    color:var(--accent);will-change:transform;
+  }
+  .b13-image {border-radius:inherit;overflow:hidden}
+  :root[data-ui-gradient=on] .b13-lens::before {
+    content:"";position:absolute;inset:0;border-radius:inherit;
+    background:var(--pt-gradient);opacity:calc(.19*(1 - var(--lift)));
+  }
+  .b13-lens .b13-item {transform:scale(calc(1 + .155*var(--lift)))}
+  .b13-lens[data-crossing] .b13-image {filter:var(--rim)}
+  .b13-surface:has(.pt-optical-glass-ready) .b13-crystal {backdrop-filter:var(--refraction) blur(.45px) saturate(1.35)}
+  /* The light bends at the two lips of the rising lens. Its centre stays clear. */
+  .b13-crystal {
+    border-radius:inherit;opacity:var(--lift);
+    background:linear-gradient(to bottom,rgb(var(--wash) / .14),transparent 38%,rgb(var(--wash) / .12));
+    -webkit-backdrop-filter:blur(.45px) saturate(1.35);backdrop-filter:blur(.45px) saturate(1.35);
+    box-shadow:0 0 0 .55px var(--rim-dark),0 1px 2px rgb(var(--shade) / .05),
+      0 6px 9px rgb(var(--shade) / .12),0 13px 17px -7px rgb(var(--shade) / .095),
+      inset 0 1px 1.3px var(--rim-light),inset 0 -1px 1.3px var(--rim-light),
+      inset 0 12px 11px -4px rgb(var(--shade) / .12),inset 0 0 6px rgb(var(--shade) / .075);
+  }
+  .b13-crystal::before,.b13-crystal::after {content:"";position:absolute;inset:0;border-radius:inherit}
+  .b13-crystal::before {
+    background:radial-gradient(ellipse 49% 17% at var(--glint) 0,var(--rim-light) 10%,transparent),
+      radial-gradient(ellipse 42% 16% at calc(100% - var(--glint)) 100%,var(--rim-light) 10%,transparent);
+    box-shadow:inset 1.5px 1px 1.2px #c2fbff92,inset -1.5px -1px 1.3px #ffd6f789,
+      inset 1px -2px 2px #ffde7542,inset -1.5px 1px 2px #709cff54;
+  }
+  .b13-crystal::after {
+    inset:5.5px 7px;
+    box-shadow:0 -2px 3px var(--rim-light),0 2px 3px var(--rim-light),
+      inset 0 1px 1px rgb(var(--shade) / .08),inset 0 -1px 1px rgb(var(--shade) / .07),
+      inset 0 9px 8px -6px rgb(var(--shade) / .08);
+    -webkit-mask-image:linear-gradient(110deg,transparent 13%,black 29% 73%,transparent 90%);
+    mask-image:linear-gradient(110deg,transparent 13%,black 29% 73%,transparent 90%);
+  }
+}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active) {
+  :root[data-ui-style=glass] .b13-dock .b13-bar .pt-dock-glass {
+    background:var(--panel);backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+  }
+  .b13-lens {background:var(--panel);color:var(--text);outline:2px solid currentColor}
+  .b13-lens[data-crossing] .b13-image {filter:none}
+  .b13-crystal,.b13-lens::before {display:none}
+}

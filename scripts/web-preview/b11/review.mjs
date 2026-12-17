@@ -4,14 +4,16 @@
 export function review(source, id, replaceOnce) {
   const edit = (from, to) => { source = replaceOnce(source, from, to) }
   const active = `const reviewId = document.documentElement.dataset.review
-    const b12 = reviewId === 'b12'
+    const b13 = reviewId === 'b13'
+    const b12 = b13 || reviewId === 'b12'
     const b11 = b12 || reviewId === 'b11'
   `
   if (id.endsWith('/src/App.tsx')) {
     edit("import {WebMobileNavigation} from './components/WebMobileNavigation'", `
       import {WebMobileNavigation as OriginalTabs} from './components/WebMobileNavigation'
       import {MobileTabs,Indicator} from '/scripts/web-preview/b12/Navigation'
-      const WebMobileNavigation = b12 ? MobileTabs : OriginalTabs`)
+      import {ReviewTabs} from '/scripts/web-preview/b13/LiquidTabs'
+      const WebMobileNavigation = b13 ? ReviewTabs : b12 ? MobileTabs : OriginalTabs`)
     const desktop = 'aria-label="Основна навігація">'
     edit(desktop, desktop + `{b12 && <Indicator index={allowedNav.findIndex(n=>n.id===page)} count={allowedNav.length}/>}`)
     // Keep the review's palette local, even when selecting OLED switches to dark.

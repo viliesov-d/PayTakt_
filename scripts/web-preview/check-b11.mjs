@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {createRequire} from 'node:module'
 const {chromium} = createRequire(import.meta.url)('playwright')
 const origin = 'http://127.0.0.1:3000'
-const design = process.argv.includes('--b12') ? 'b12' : 'b11'
+const design = process.argv.includes('--b13') ? 'b13' : process.argv.includes('--b12') ? 'b12' : 'b11'
 const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium'})
 
 async function check(width) {
@@ -158,7 +158,7 @@ async function check(width) {
       await find('.appearance-style-card.is-oled').filter({hasText:title}).waitFor()
       await fits()
     }
-    if (design==='b12') {
+    if (design!=='b11') {
       await page.goto(origin+'/?design=b11')
       await find('html[data-review=b11] .calendar-month-highlights').waitFor()
       assert.equal(await find('html').getAttribute('data-ui-style'),'classic')
