@@ -1,6 +1,7 @@
 // Dedicated web build. Never point the ordinary dev or release build at these fixtures.
 import {build} from 'vite'
 import {readFile} from 'node:fs/promises'
+import {review} from './b11/review.mjs'
 
 const entry = '/src/main.tsx'
 const banner = '<main className="main-content">'
@@ -40,10 +41,11 @@ await build({
       }
       if (id.endsWith('/src/App.tsx')) {
         replaced.add('banner')
-        return replaceOnce(source, banner, banner + `
+        return review(replaceOnce(source, banner, banner + `
           <div className="demo-banner" role="note">
-            <span><strong>Тест A1</strong> · Використовуй лише вигадані дані. Після перезапуску сервера зміни зникнуть.</span>
-          </div>`)
+            {b11 ? <span><strong>Тест B1.1</strong> · Лише вигадані дані до перезапуску сервера</span> :
+              <span><strong>Тест A1</strong> · Використовуй лише вигадані дані. Після перезапуску сервера зміни зникнуть.</span>}
+          </div>`), id, replaceOnce)
       }
       if (id.endsWith('/src/lib/nbuRates.ts')) {
         return replaceOnce(source, 'const fetcher=options?.fetcher??fetch',
@@ -52,6 +54,7 @@ await build({
       if (id.endsWith('/src/styles.css')) {
         return source.replace(/^@import url\('https:\/\/fonts\.googleapis\.com\/[^']+'\);/m, '')
       }
+      if (id.includes('/src/')) return review(source, id, replaceOnce)
     },
     buildEnd(err) {
       if (!err && replaced.size !== 4) throw Error('Preview isolation failed')
