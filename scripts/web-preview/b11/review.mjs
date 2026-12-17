@@ -3,13 +3,22 @@
 // Each anchor must be unique; if A1 changes the build stops for review.
 export function review(source, id, replaceOnce) {
   const edit = (from, to) => { source = replaceOnce(source, from, to) }
-  const active = "const b11 = document.documentElement.dataset.review === 'b11'\n"
+  const active = `const reviewId = document.documentElement.dataset.review
+    const b12 = reviewId === 'b12'
+    const b11 = b12 || reviewId === 'b11'
+  `
   if (id.endsWith('/src/App.tsx')) {
+    edit("import {WebMobileNavigation} from './components/WebMobileNavigation'", `
+      import {WebMobileNavigation as OriginalTabs} from './components/WebMobileNavigation'
+      import {MobileTabs,Indicator} from '/scripts/web-preview/b12/Navigation'
+      const WebMobileNavigation = b12 ? MobileTabs : OriginalTabs`)
+    const desktop = 'aria-label="Основна навігація">'
+    edit(desktop, desktop + `{b12 && <Indicator index={allowedNav.findIndex(n=>n.id===page)} count={allowedNav.length}/>}`)
     // Keep the review's palette local, even when selecting OLED switches to dark.
     edit("const v = localStorage.getItem('paytakt-theme')",
-      "const v = (b11 && localStorage.getItem('paytakt-theme-b11')) || localStorage.getItem('paytakt-theme')")
+      "const v = (b11 && localStorage.getItem('paytakt-theme-'+reviewId)) || localStorage.getItem('paytakt-theme')")
     edit("localStorage.setItem('paytakt-theme',value)",
-      "localStorage.setItem(b11 ? 'paytakt-theme-b11' : 'paytakt-theme',value)")
+      "localStorage.setItem(b11 ? 'paytakt-theme-'+reviewId : 'paytakt-theme',value)")
     edit('if(session && !session.demo)updateProfileTheme', 'if(!b11 && session && !session.demo)updateProfileTheme')
     edit("if(profile.theme==='light'||profile.theme==='dark'||profile.theme==='system')",
       "if(!b11 && (profile.theme==='light'||profile.theme==='dark'||profile.theme==='system'))")
@@ -60,7 +69,7 @@ export function review(source, id, replaceOnce) {
       "import {label as reviewLabel,filterLabel} from '/scripts/web-preview/b11/labels'\n" + source
   }
   if (id.endsWith('/src/lib/calendarLayout.ts')) {
-    edit('const key=(workspace:string)=>', "const key=(workspace:string)=>(b11 ? 'b11:' : '') + ")
+    edit('const key=(workspace:string)=>', "const key=(workspace:string)=>(b11 ? reviewId+':' : '') + ")
     return active + source
   }
   if (id.endsWith('/src/components/SalaryPages.tsx')) {
@@ -89,9 +98,11 @@ export function review(source, id, replaceOnce) {
   }
   if (id.endsWith('/src/lib/uiPreferences.ts')) {
     edit("value === 'soft'", "value === 'soft' || (b11 && value === 'oled')")
-    edit("= 'paytakt-appearance-v1'", "= b11 ? 'paytakt-appearance-b11' : 'paytakt-appearance-v1'")
+    edit("= 'paytakt-appearance-v1'", "= b11 ? 'paytakt-appearance-'+reviewId : 'paytakt-appearance-v1'")
     edit('localStorage.getItem(APPEARANCE_STORAGE_KEY)',
-      "localStorage.getItem(APPEARANCE_STORAGE_KEY) ?? (b11 ? localStorage.getItem('paytakt-appearance-v1') : null)")
+      "localStorage.getItem(APPEARANCE_STORAGE_KEY) ?? (b11 && !b12 ? localStorage.getItem('paytakt-appearance-v1') : null)")
+    edit('return raw?normalizeAppearance(JSON.parse(raw)):{...DEFAULT_APPEARANCE}',
+      "return raw ? normalizeAppearance(JSON.parse(raw)) : {...DEFAULT_APPEARANCE,...(b12 && {style:'glass'})}")
     return active + source
   }
   if (id.endsWith('/src/components/AppearanceSettings.tsx')) {

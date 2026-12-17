@@ -1,4 +1,4 @@
-/* Only the ?design=b11 entry loads this stylesheet. Keep A1's theme tokens,
+/* Shared by the B1.1 and B1.2 previews. Keep A1's theme tokens,
    calendar markup, navigation gestures and appearance controls. */
 :root {
   --review-pad:28px;

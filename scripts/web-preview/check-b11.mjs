@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {createRequire} from 'node:module'
 const {chromium} = createRequire(import.meta.url)('playwright')
 const origin = 'http://127.0.0.1:3000'
+const design = process.argv.includes('--b12') ? 'b12' : 'b11'
 const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium'})
 
 async function check(width) {
@@ -45,9 +46,9 @@ async function check(width) {
   }
   const month = find('.study-period h1')
   const gross = find('.study-gross strong')
-  await page.goto(origin+'/?design=b11')
+  await page.goto(origin+'/?design='+design)
   await find('.calendar-month-highlights').filter({hasText:'940,00'}).waitFor()
-  assert.equal(await find('html').getAttribute('data-review'),'b11')
+  assert.equal(await find('html').getAttribute('data-review'),design)
   assert.ok(await find('.calendar-panel .cal-day').count()>=28)
   const first = await find('.cal-day').first().boundingBox()
   assert.ok(first.y < (mobile ? 320 : 390))
@@ -124,6 +125,7 @@ async function check(width) {
   await nav(0)
   await page.reload()
   await find('html[data-ui-style=oled][data-theme=dark] .calendar-panel').waitFor()
+  await find('body').evaluate(e=>Promise.all(e.getAnimations().map(a=>a.finished)))
   assert.equal(await find('body').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(0, 0, 0)')
   if (mobile) assert.equal(await find('.pt-web-slider').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(8, 8, 8)')
   await fits()
@@ -155,6 +157,12 @@ async function check(width) {
       await find('.paytakt-language-options').getByText(language,{exact:true}).click()
       await find('.appearance-style-card.is-oled').filter({hasText:title}).waitFor()
       await fits()
+    }
+    if (design==='b12') {
+      await page.goto(origin+'/?design=b11')
+      await find('html[data-review=b11] .calendar-month-highlights').waitFor()
+      assert.equal(await find('html').getAttribute('data-ui-style'),'classic')
+      assert.equal(await find('.b12-indicator').count(),0)
     }
     await page.goto(origin)
     await find('.cal-day.selected').waitFor()

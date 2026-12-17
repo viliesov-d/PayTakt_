@@ -43,7 +43,7 @@ await build({
         replaced.add('banner')
         return review(replaceOnce(source, banner, banner + `
           <div className="demo-banner" role="note">
-            {b11 ? <span><strong>Тест B1.1</strong> · Лише вигадані дані до перезапуску сервера</span> :
+            {b11 ? <span><strong>{b12 ? 'Тест B1.2' : 'Тест B1.1'}</strong> · Лише вигадані дані до перезапуску сервера</span> :
               <span><strong>Тест A1</strong> · Використовуй лише вигадані дані. Після перезапуску сервера зміни зникнуть.</span>}
           </div>`), id, replaceOnce)
       }
