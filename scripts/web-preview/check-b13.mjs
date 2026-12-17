@@ -3,11 +3,45 @@ import assert from 'node:assert/strict'
 import {createRequire} from 'node:module'
 const {chromium,webkit} = createRequire(import.meta.url)('playwright')
 const origin = 'http://127.0.0.1:3000'
-const b14 = process.argv.includes('--b14')
-const design = b14 ? 'b14' : 'b13'
+const b15 = process.argv.includes('--b15')
+const b14 = b15 || process.argv.includes('--b14')
+const design = b15 ? 'b15' : b14 ? 'b14' : 'b13'
 const browser = process.env.WEBKIT_PATH
   ? await webkit.launch({executablePath:process.env.WEBKIT_PATH})
   : await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium'})
+
+async function checkSpectrum(lens,dark) {
+  const filter = await lens.locator('.b13-image').evaluate(e=>getComputedStyle(e).filter)
+  assert.equal(filter.includes('-dark'),dark)
+  const id = filter.match(/#([\w-]+)/)[1]
+  const scales = await lens.locator('#'+id+' feDisplacementMap').evaluateAll(nodes=>
+    nodes.map(node=>Math.abs(Number(node.getAttribute('scale')))))
+  assert.equal(scales.length,3)
+  assert.ok(scales[0]<scales[1] && scales[1]<scales[2] && scales[2]-scales[0]>=7)
+
+  // A valid filter URL alone does not guarantee visible dispersion. Count
+  // warm and green fringes that the plain blue artwork cannot produce.
+  const frame = await lens.screenshot()
+  const pixels = await lens.evaluate(async (_,png)=>{
+    const img = new Image()
+    img.src = 'data:image/png;base64,'+png
+    await img.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = img.width
+    canvas.height = img.height
+    const ctx = canvas.getContext('2d')
+    ctx.drawImage(img,0,0)
+    const {data} = ctx.getImageData(0,0,img.width,img.height)
+    let warm = 0, green = 0
+    for (let i=0;i<data.length;i+=4) {
+      const r = data[i], g = data[i+1], b = data[i+2]
+      if (r-b>45) warm++
+      if (g-r>45 && g-b>20) green++
+    }
+    return {warm,green}
+  },frame.toString('base64'))
+  assert.ok(pixels.warm>6 && pixels.green>6,'missing dispersion '+JSON.stringify(pixels))
+}
 
 async function check(width,height,colorScheme) {
   const context = await browser.newContext({viewport:{width,height},colorScheme,isMobile:true,hasTouch:true,
@@ -90,6 +124,7 @@ async function check(width,height,colorScheme) {
     if (index===.5) {
       assert.notEqual(await nav.locator('.b13-image').evaluate(e=>getComputedStyle(e).filter),'none')
       assert.notEqual(await nav.locator('.b13-plain').evaluate(e=>getComputedStyle(e).clipPath),'none')
+      if (b15) await checkSpectrum(lens,colorScheme==='dark')
       if (b14) {
         const reflected = nav.locator('.b14-reflection')
         assert.match(await reflected.evaluate(e=>getComputedStyle(e).filter),/-rail/)
@@ -97,6 +132,17 @@ async function check(width,height,colorScheme) {
         const actual = await nav.locator('.b13-plain .b14-rail').boundingBox()
         for (const key of ['x','y','width','height']) assert.ok(Math.abs(rail[key]-actual[key])<1,'panel alignment')
       }
+    }
+    if (b15 && index===1.5 && !process.env.WEBKIT_PATH) {
+      await page.emulateMedia({contrast:'more'})
+      for (const layer of ['.b13-image','.b14-reflection']) {
+        assert.equal(await lens.locator(layer).evaluate(e=>getComputedStyle(e).filter),'none')
+      }
+      assert.equal(await lens.locator('.b13-crystal').evaluate(e=>getComputedStyle(e).display),'none')
+      await page.emulateMedia({contrast:'no-preference'})
+    }
+    if (b15 && index===1) {
+      await page.waitForFunction(()=>getComputedStyle(document.querySelector('.b13-image')).filter==='none')
     }
     assert.equal(await button(0).getAttribute('aria-current'),'page')
     assert.ok(await page.locator('.calendar-panel').isVisible())
@@ -201,10 +247,11 @@ async function check(width,height,colorScheme) {
   assert.equal(await nav.count(),0)
   // Compare the saved style in another tab, keeping the first emulator stream open.
   const previous = await context.newPage()
-  const baseline = b14 ? 'b13' : 'b12'
+  const baseline = b15 ? 'b14' : b14 ? 'b13' : 'b12'
   await previous.goto(origin+'/?design='+baseline)
-  await previous.locator('html[data-review='+baseline+'][data-ui-style=glass] .'+baseline+'-dock').waitFor()
-  assert.equal(await previous.locator(b14 ? '.b14-rail' : '.b13-dock').count(),0)
+  const dock = b14 ? '.b13-dock' : '.b12-dock'
+  await previous.locator('html[data-review='+baseline+'][data-ui-style=glass] '+dock).waitFor()
+  assert.equal(await previous.locator(b15 ? '.b13-lens filter[id$="-dark"]' : b14 ? '.b14-rail' : '.b13-dock').count(),0)
   assert.deepEqual(errors,[])
   await context.close()
   console.log(width,colorScheme,'OK · heights',resting.height,raised.height.toFixed(1),'· intermediate positions',middle.size)

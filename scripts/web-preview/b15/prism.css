@@ -1,0 +1,41 @@
+/* Highlight the two places where the rim of the floating lens crosses the
+   dock. The spectral lines move with the projected panel, underneath the ink. */
+@media(max-width:880px) and (prefers-contrast:no-preference) and (forced-colors:none) {
+  :root[data-review=b15] .b14-reflection .b14-rail::after {
+    box-shadow:inset 0 0 0 1.25px var(--rim-light),
+      inset 0 2px 2px rgb(var(--shade) / .12),inset 0 -2px 2px rgb(var(--shade) / .10),
+      inset 2px 0 1.4px #ffc966a8,inset -2px 0 1.4px #7fdbffb5;
+  }
+  :root[data-review=b15] .b13-lens::after {
+    background:
+      radial-gradient(ellipse 38% 9% at var(--glint) 0,var(--rim-light),transparent),
+      radial-gradient(ellipse 40% 9% at calc(100% - var(--glint)) 100%,var(--rim-light),transparent);
+    box-shadow:inset 0 0 0 .65px rgb(var(--shade) / .32),inset 0 1.4px 1px var(--rim-light),
+      inset 0 -1.5px 1px var(--rim-light),inset 0 0 3.5px rgb(var(--shade) / .11);
+  }
+  /* Spectral caustics at grazing angles. Their long axis follows the
+     tangent of the cap, leaving the middle of the lens transparent. */
+  :root[data-review=b15] .b13-crystal::before {
+    background:conic-gradient(from 0deg,
+      transparent 0deg 27deg,#74dbff6b 36deg,#ed98ff80 42deg,#ffdf6980 50deg,
+      transparent 64deg,#54dedd61 79deg,#897ef461 90deg,#ff9e855b 100deg,
+      transparent 108deg,#ffbe6e85 119deg,#af8aff80 127deg,#64f5ff70 136deg,
+      transparent 153deg 211deg,#ffcb6490 226deg,#ff9fe783 235deg,#5be3fa8c 246deg,
+      transparent 254deg,#ffae705a 262deg,#987ff762 271deg,#7ce5ff5b 282deg,
+      transparent 291deg,#78ecff8a 305deg,#b686f983 314deg,#ffdb6a88 323deg,
+      transparent 335deg);
+    padding:3.4px;
+    -webkit-mask:linear-gradient(white 0 0) content-box,linear-gradient(white 0 0);
+    mask:linear-gradient(white 0 0) content-box,linear-gradient(white 0 0);
+    -webkit-mask-composite:xor;mask-composite:exclude;
+    box-shadow:none;filter:blur(.6px)
+  }
+  :root[data-review=b15][data-theme=dark] .b13-lens[data-crossing] .b13-image {filter:var(--rim-dark-filter)}
+  :root[data-review=b15] .b13-crystal {
+    box-shadow:0 0 0 .5px var(--rim-dark),0 7px 12px rgb(var(--shade) / .115),
+      0 16px 20px -8px rgb(var(--shade) / .135),inset 0 8px 9px -3px rgb(var(--shade) / .13)
+  }
+}
+@media(prefers-reduced-transparency:reduce) {
+  :root[data-review=b15][data-theme=dark] .b13-lens[data-crossing] .b13-image {filter:none}
+}
