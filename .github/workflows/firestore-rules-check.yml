@@ -7,6 +7,7 @@ on:
       - 'firestore.rules'
       - 'tests/firestore-rules-delete.spec.mjs'
       - 'tests/firestore-rules-activity.spec.mjs'
+      - 'tests/firestore-rules-finance.spec.mjs'
       - '.github/workflows/firestore-rules-check.yml'
   workflow_dispatch:
 
@@ -39,4 +40,4 @@ jobs:
             --config firebase-rules-check.json \
             --project demo-paytakt \
             --only firestore \
-            'node tests/firestore-rules-delete.spec.mjs && node tests/firestore-rules-activity.spec.mjs'
+            'node tests/firestore-rules-delete.spec.mjs && node tests/firestore-rules-activity.spec.mjs && node --experimental-strip-types tests/firestore-rules-finance.spec.mjs'

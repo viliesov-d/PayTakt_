@@ -24,8 +24,8 @@ if (auth) auth.languageCode = 'uk'
 function createFirestore(app: FirebaseApp): Firestore {
   try {
     return initializeFirestore(app, {localCache: persistentLocalCache({tabManager: persistentMultipleTabManager()})})
-  } catch (error) {
-    console.warn('IndexedDB Firestore cache unavailable; using memory cache:', error)
+  } catch {
+    console.warn('IndexedDB Firestore cache unavailable; using memory cache.')
     return getFirestore(app)
   }
 }

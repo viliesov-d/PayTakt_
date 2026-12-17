@@ -1,8 +1,8 @@
 /**
  * Canonical Firestore serialization for PaySettings (version 5).
  *
- * Firestore Security Rules validates not only top-level keys but also keys of
- * every nested payment, tier and bonus rule. Normalizing a legacy record with
+ * Rules check the top-level schema and list bounds. The client also checks
+ * nested payments, tiers and bonus rules. Normalizing a legacy record with
  * {...defaults, ...record} preserves unknown nested fields. This strict
  * allowlist intentionally strips them before an owner-authorized write.
  *

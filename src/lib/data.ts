@@ -326,7 +326,7 @@ export function subscribeTemplates(
         const pattern=raw.pattern.map((p:PatternDay)=>({...p}))
         validatePattern(pattern)
         templates.push({id:item.id,name:raw.name,anchorDate:raw.anchorDate,pattern})
-      }catch(error){console.warn('Skipped invalid template:',item.id,error)}
+      }catch{console.warn('Skipped invalid schedule template.')}
     }
     onChange(templates.sort((a,b)=>a.name.localeCompare(b.name,'uk')))
   },onError)
@@ -396,11 +396,9 @@ export async function savePaySettings(workspaceId:string,settings:PaySettings):P
   validatePaySettings(settings)
   try {
     // Deeply whitelist pay settings before writing. Old Firestore records may
-    // contain extra fields in nested arrays; the rules reject those extras even
-    // when the top-level keys are valid.
+    // contain extra fields in nested arrays, which the client strips.
     const persisted = preparePaySettingsWrite(settings)
-    // Test every value that the restrictive Firestore paySettings schema checks
-    // before the request, so a malformed field has an actionable error message.
+    // Check nested fields locally as well as the top-level Rules constraints.
     const mismatches = verifyPaySettingsFirestoreShape(persisted)
     if (mismatches.length) throw Error(`Налаштування зарплати не відповідають Firestore Rules: ${mismatches.join('; ')}`)
     await setDoc(doc(db,'workspaces',workspaceId,'paySettings','current'),{

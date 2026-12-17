@@ -107,7 +107,7 @@ export function AuthScreen({onDemo, language, onLanguageChange, logo, theme, fri
         }, {merge: true})
         // Account creation succeeds even when the verification email cannot be sent.
         try { await sendEmailVerification(created.user) }
-        catch (mailError) { console.warn('Verification email could not be sent:', mailError) }
+        catch { console.warn('Verification email could not be sent.') }
         // Read the completed profile after the initial auth listener may have loaded a fallback name.
         window.location.reload()
       } else {

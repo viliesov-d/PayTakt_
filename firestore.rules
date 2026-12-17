@@ -2,7 +2,8 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() {
-      return request.auth != null;
+      return request.auth != null
+        && request.auth.token.get(['firebase','sign_in_provider'], '') != 'anonymous';
     }
     function isUser(uid) {
       return signedIn() && request.auth.uid == uid;
@@ -84,7 +85,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasAll(['date', 'start', 'end', 'breakMinutes', 'status', 'note'])
         && request.resource.data.date == shiftId
         && request.resource.data.date is string
-        && request.resource.data.date.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')
+        && validLedgerDate(shiftId)
         && request.resource.data.start is string
         && request.resource.data.start.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
         && request.resource.data.end is string
@@ -123,10 +124,72 @@ service cloud.firestore {
         && (tiers.size()<3 || (validPerformanceTier(tiers[2]) && tiers[2].thresholdBasisPoints > tiers[1].thresholdBasisPoints && tiers[2].id != tiers[1].id && tiers[2].id != tiers[0].id))
         && (tiers.size()<4 || (validPerformanceTier(tiers[3]) && tiers[3].thresholdBasisPoints > tiers[2].thresholdBasisPoints && tiers[3].id != tiers[2].id && tiers[3].id != tiers[1].id && tiers[3].id != tiers[0].id));
     }
-    // The retired deep pay-settings validator was not invoked by any
-    // permission rule. Removing its unused helpers avoids overly complex
-    // boolean expressions that the Firestore Rules editor could not parse.
-    // Pay settings remain owner-only and require version 5 below.
+    function validLedgerDate(date) {
+      // Civil years 1900..2100. Of the centuries in range only 2000 is leap.
+      return date.matches('^(19[0-9]{2}|20[0-9]{2}|2100)-((0[1-9]|1[0-2])-(0[1-9]|1[0-9]|2[0-8])|(0[13-9]|1[0-2])-(29|30)|(0[13578]|1[02])-31)$')
+        || date.matches('^(2000|(19|20)(0[48]|[2468][048]|[13579][26]))-02-29$');
+    }
+    function boundedInt(n, low, high) {
+      return n is int && n >= low && n <= high;
+    }
+    function validPayAmounts(p) {
+      return boundedInt(p.hourlyRate, 0, 100000000000)
+        && boundedInt(p.shiftRate, 0, 100000000000)
+        && boundedInt(p.monthlySalary, 0, 100000000000)
+        && boundedInt(p.workdayBonus, 0, 100000000000)
+        && boundedInt(p.extraShiftBonus, 0, 100000000000)
+        && boundedInt(p.monthlyBonus, 0, 100000000000)
+        && boundedInt(p.salesPlan, 0, 100000000000)
+        && boundedInt(p.salesPlanBonus, 0, 100000000000)
+        && boundedInt(p.unitRate, 0, 100000000000)
+        && boundedInt(p.unitPlanBonus, 0, 100000000000)
+        && boundedInt(p.unitPlan, 0, 1000000000)
+        && boundedInt(p.salesCommissionBasisPoints, 0, 100000);
+    }
+    function validPayTime(p) {
+      return boundedInt(p.monthlyNormDays, 1, 31)
+        && boundedInt(p.monthlyBaseMinutesPerDay, 1, 1440)
+        && p.monthlyNormSource in ['calendar','manual']
+        && p.get('monthlyOffDayNormMode','keep_planned') in ['exclude_off','keep_planned']
+        && p.monthlyAccrualBasis in ['days','hours']
+        && p.monthlyAutoHourlyRate is bool
+        && p.monthlyOvertimeMode in ['full','premium']
+        && p.overtimeEntryMode in ['automatic','marked']
+        && p.overtimeEnabled is bool
+        && boundedInt(p.overtimeThresholdMinutes, 1, 44640)
+        && boundedInt(p.overtimeBonusBasisPoints, 0, 100000)
+        && boundedInt(p.markedOvertimeBasisPoints, 10000, 100000)
+        && p.nightEnabled is bool
+        && boundedInt(p.nightBonusBasisPoints, 0, 100000)
+        && p.nightStart.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
+        && p.nightEnd.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
+        && p.nightStart != p.nightEnd;
+    }
+    // Validate top-level fields and list bounds. Deep checks remain in
+    // the client. Unrolling all 30 entries here can exceed the 1000-expression
+    // limit even for a legal write (see docs/STAGE_A_AUDIT_UA.md).
+    function validPayDocument(p) {
+      return p.keys().hasOnly([
+          'version','mode','sector','hourlyRate','shiftRate','monthlySalary','monthlyNormDays',
+          'monthlyNormSource','monthlyOffDayNormMode','overtimeEntryMode','markedOvertimeBasisPoints',
+          'monthlyBaseMinutesPerDay','monthlyAccrualBasis','monthlyAutoHourlyRate','monthlyOvertimeMode',
+          'paymentRules','workdayBonus','extraShiftBonus','monthlyBonus','nightEnabled','nightStart',
+          'nightEnd','nightBonusBasisPoints','overtimeEnabled','overtimeThresholdMinutes',
+          'overtimeBonusBasisPoints','bandEnabled','bandPeriod','bands','unitName','unitRate',
+          'unitBonusEnabled','unitPlan','unitPlanBonus','salesCommissionBasisPoints','salesPlan',
+          'salesPlanBonus','customRules','updatedAt'
+        ])
+        && p.version is int && p.get('updatedAt',request.time) is timestamp
+        && p.mode in ['hourly','per_shift','monthly','per_unit']
+        && p.sector is string && p.sector.size() <= 40
+        && p.unitName is string && p.unitName.size() >= 1 && p.unitName.size() <= 40
+        && p.unitBonusEnabled is bool && p.bandEnabled is bool
+        && p.bandPeriod in ['shift','day','week','month']
+        && validPayAmounts(p) && validPayTime(p)
+        && p.paymentRules is list && p.paymentRules.size() >= 1 && p.paymentRules.size() <= 12
+        && p.bands is list && p.bands.size() >= 1 && p.bands.size() <= 8
+        && p.customRules is list && p.customRules.size() <= 10;
+    }
     function validMonthlySales(month) {
       return month.matches('^(19[0-9][0-9]|20[0-9][0-9]|2100)-(0[1-9]|1[0-2])$')
         && request.resource.data.keys().hasOnly(['amount','updatedAt'])
@@ -200,7 +263,7 @@ service cloud.firestore {
       match /settings/{settingsId} {
         allow get: if ownWorkspace(workspaceId) && settingsId in ['overtime','cash','performance'];
         allow list: if false;
-        allow delete: if ownWorkspace(workspaceId);
+        allow delete: if ownWorkspace(workspaceId) && settingsId in ['overtime','cash','performance'];
         allow create, update: if activeWorkspace(workspaceId) && (
           (settingsId == 'overtime' && validOvertimePreset(request.resource.data)
             && !('status' in request.resource.data)) ||
@@ -228,7 +291,7 @@ service cloud.firestore {
       match /dailyCash/{date} {
         allow get, list: if ownWorkspace(workspaceId);
         allow create, update: if activeWorkspace(workspaceId)
-          && date.matches('^(19[0-9][0-9]|20[0-9][0-9]|2100)-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')
+          && validLedgerDate(date)
           && request.resource.data.keys().hasOnly(['amount','updatedAt'])
           && request.resource.data.keys().hasAll(['amount'])
           && request.resource.data.amount is int
@@ -242,7 +305,7 @@ service cloud.firestore {
       match /dailyWages/{date} {
         allow get, list: if ownWorkspace(workspaceId);
         allow create, update: if activeWorkspace(workspaceId)
-          && date.matches('^(19[0-9][0-9]|20[0-9][0-9]|2100)-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')
+          && validLedgerDate(date)
           && request.resource.data.keys().hasOnly(['amount','updatedAt'])
           && request.resource.data.keys().hasAll(['amount'])
           && request.resource.data.amount is int
@@ -267,21 +330,16 @@ service cloud.firestore {
         allow delete: if ownWorkspace(workspaceId);
       }
 
-      // Owner-scoped payroll settings. The v5 form is validated thoroughly in
-      // PayTakt before sending, but the previous deeply-nested Rules validator
-      // rejected actual client writes with permission-denied even after local
-      // validation succeeded. This access rule does NOT grant another user access:
-      // only the authenticated owner of this workspace can read or write here.
-      // SECURITY TRADEOFF: Firestore no longer independently validates every
-      // pay-setting field; a modified client of the owner can write malformed v5
-      // documents. See FIRESTORE-RULES-SAFETY-UA.md before production rollout.
+      // Check ownership before validating a full v5 write. Legacy reads and
+      // deletion do not require a schema upgrade.
       match /paySettings/{payId} {
         allow get: if payId == 'current' && ownWorkspace(workspaceId);
         allow list: if false;
         allow delete: if payId == 'current' && ownWorkspace(workspaceId);
         allow create, update: if payId == 'current'
           && activeWorkspace(workspaceId)
-          && request.resource.data.version == 5;
+          && request.resource.data.version == 5
+          && validPayDocument(request.resource.data);
       }
 
       match /monthlySales/{month} {
