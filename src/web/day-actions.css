@@ -1,0 +1,54 @@
+/* Keep a currency suffix indivisible even where long numbers may wrap. */
+.money-unit {display:inline-block;white-space:nowrap;overflow-wrap:normal;word-break:normal}
+[data-screen=calendar] .calendar-month-highlights>div:last-of-type {flex:1.26}
+[data-screen=calendar] .calendar-month-highlights>div:not(:last-of-type) {min-width:min-content}
+[data-screen=calendar] .calendar-month-highlights>div>span {overflow-wrap:break-word}
+@media(max-width:359px) {
+  [data-screen=calendar] .calendar-month-highlights>div>span {letter-spacing:-.025em}
+}
+
+/* Text links sit directly on the card, including in the glass theme. */
+:root[data-web-ui][data-ui-style] .app-shell[data-screen] button:is(.link-button,.calendar-stats-action,
+    .pt-settings-back,.appearance-reset,.onboard-link,.onboard-skip,.paytakt-update-release-link) {
+  background:none;border-color:transparent;box-shadow:none
+}
+:root[data-web-ui] :is(.link-button,.calendar-stats-action,.pt-settings-back,.appearance-reset,
+    .onboard-link,.onboard-skip,.shift-actions button):focus-visible {
+  outline:2px solid currentColor;outline-offset:2px
+}
+@media (hover:hover) {
+  .app-shell :is(.link-button,.pt-settings-back,.appearance-reset,.onboard-link,.onboard-skip):hover {
+    text-decoration:underline;text-underline-offset:3px
+  }
+}
+
+.shift-clock {container-type:inline-size}
+.shift-clock strong {white-space:nowrap;font-variant-numeric:tabular-nums;font-size:clamp(14px,15cqi,18px)}
+.shift-clock .long-duration {font-size:clamp(11px,12cqi,15px)}
+.study-night:has(.shift-clock) .shift-planned {color:#b5d9ff}
+.study-time[data-status=planned] {border-color:#5394db}
+.study-day:has(.shift-clock) .study-time[data-status=worked] {border-color:#28a46c}
+.shift-actions {display:flex;align-items:stretch;gap:8px;container-type:inline-size}
+.shift-actions button {
+  --tone:#136244;--fill:#def4e9;
+  display:flex;align-items:center;justify-content:center;gap:5px;flex:1;min-width:0;min-height:46px;
+  padding:9px 6px;border-radius:13px;border:1px solid color-mix(in srgb,var(--tone) 22%,var(--fill));
+  background:color-mix(in srgb,var(--fill) 65%,var(--panel));color:var(--tone);
+  font:inherit;font-size:clamp(13px,4.25cqi,15px);font-weight:680;letter-spacing:-.015em;line-height:1.22;
+  text-align:center;text-wrap:balance;touch-action:manipulation;
+}
+@container (max-width:300px) {
+  .shift-actions button {gap:3px;padding-inline:4px;letter-spacing:-.025em}
+  .shift-actions button:first-child {flex:1.13}
+}
+.shift-actions .shift-extra {--tone:#8b480a;--fill:#fff0d9}
+[data-theme=dark] .shift-actions button {--tone:#93ecc3;--fill:#123d32}
+[data-theme=dark] .shift-actions .shift-extra {--tone:#ffca83;--fill:#49331e}
+.shift-actions button[aria-pressed=true] {background:var(--fill);border-color:color-mix(in srgb,var(--tone) 35%,var(--fill))}
+.shift-actions svg {flex:none;stroke-width:2.35}
+.shift-actions button:disabled {opacity:.65}
+@media (prefers-reduced-motion:no-preference) {
+  .shift-actions button {transition:transform .16s var(--review-ease),background-color .2s,border-color .2s}
+  .shift-actions button:active:not(:disabled) {transform:scale(.97)}
+  .shift-clock svg {animation:pt-in .36s var(--review-ease) backwards}
+}

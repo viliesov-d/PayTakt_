@@ -1,9 +1,10 @@
 import {useLayoutEffect, useMemo, useRef, type KeyboardEvent, type ReactNode} from 'react'
-import {ArrowUpRight, CheckCircle2, ChevronLeft, ChevronRight, Clock3, PencilLine, Plus, Wallet, X} from 'lucide-react'
+import {ArrowUpRight, Check, CheckCircle2, ChevronLeft, ChevronRight, Clock3, Minus, PencilLine, Plus, Wallet, X} from 'lucide-react'
 import {buildMonthAnalytics, type PayoutMarker} from '../lib/analytics'
-import {segmentHours, shiftHours, workedHours, type Shift} from '../lib/calendar'
+import {segmentHours, shiftHours, workedHours, type OvertimePreset, type Shift} from '../lib/calendar'
 import type {PerformanceSettings} from '../lib/performance'
-import {moneyUA, type PaySettings} from '../lib/salary'
+import type {PaySettings} from '../lib/salary'
+import {Amount} from './Amount'
 import {tr} from '../lib/presentation'
 import {Dial} from './Dial'
 import {dateLabel, hours, label, lineTitle, payoutTitle} from './labels'
@@ -29,8 +30,12 @@ export function Period({month, move, today}: {month:string, move:(n:number)=>voi
 }
 
 type Panel = 'day'|'edit'|null
+type Actions = {
+  disabled:boolean, error:string, onWorked:()=>void, onOvertime:()=>void, preset?:OvertimePreset
+}
 type Props = {
   active:boolean, date:string, shift?:Shift, status:string, settings:PaySettings|null, performance:PerformanceSettings,
+  actions?:Actions,
   wage?:number, payments:PayoutMarker[], onMoney:()=>void, panel:Panel, change:(panel:Panel)=>void, children: ReactNode
 }
 
@@ -65,7 +70,31 @@ function Sheet({title, panel, close, children}: {title:string, panel:Panel, clos
   </dialog>
 }
 
-function DayCard({date, shift, status, settings, performance, wage, payments, change, onMoney}: Props) {
+function ShiftActions({work, actions}: {work:Shift, actions:Actions}) {
+  const {disabled, error, preset, onWorked, onOvertime} = actions
+  const worked = work.status==='worked'
+  const extra = work.overtimeExtra
+  const duration = preset && hours(segmentHours(extra ?? preset)).replace(' ', '\u00a0')
+  const undo = label('Повернути зміну в заплановані','Mark shift as planned','Вернуть смену в запланированные')
+  return <>
+    <div className="shift-actions" role="group" aria-label={label('Дії зі зміною','Shift actions','Действия со сменой')}>
+      <button type="button" disabled={disabled} aria-pressed={worked} onClick={onWorked} title={worked ? undo : undefined}>
+        {worked ? <CheckCircle2 size={17} aria-hidden="true"/> : <Check size={17} aria-hidden="true"/>}
+        <span>{worked ? label('Зараховано','Counted','Зачтено') : label('Зарахувати зміну','Count shift','Засчитать смену')}</span>
+      </button>
+      {preset && <button className="shift-extra" type="button" disabled={disabled} aria-pressed={!!extra}
+        aria-label={extra ? undefined : label(`Додати ${duration} до зміни`,`Add ${duration} to shift`,`Добавить ${duration} к смене`)}
+        title={tr('Понаднормові')} onClick={onOvertime}>
+        {extra ? <Minus size={17} aria-hidden="true"/> : <Plus size={17} aria-hidden="true"/>}
+        <span>{extra ? label(`Прибрати ${duration}`,`Remove ${duration}`,`Убрать ${duration}`)
+          : label(`${duration} до зміни`,`${duration} to shift`,`${duration} к смене`)}</span>
+      </button>}
+    </div>
+    {error && <p className="form-error" role="alert">{error}</p>}
+  </>
+}
+
+function DayCard({date, shift, status, settings, performance, wage, payments, change, onMoney, actions}: Props) {
   const work = shift && (shift.dayType ?? 'work') === 'work' ? shift : null
   const worked = work && workedHours(work) > 0
   const extra = work?.overtimeExtra
@@ -85,14 +114,15 @@ function DayCard({date, shift, status, settings, performance, wage, payments, ch
       <div>
         <p>{dateLabel(date,{weekday:'long'})}</p>
         <h2>{dateLabel(date,{day:'numeric',month:'long'})}</h2>
-        <span>{worked ? <CheckCircle2 size={17}/> : <Clock3 size={17}/>} {shift ? tr(status) : label('Немає зміни','No shift','Нет смены')}</span>
+        <span className={work && !worked ? 'shift-planned' : undefined}>{worked ? <CheckCircle2 size={17}/> : <Clock3 size={17}/>} {shift ? tr(status) : label('Немає зміни','No shift','Нет смены')}</span>
       </div>
       {work && duration !== null && <Dial entry={work} label={hours(duration)}/>}
     </div>
     <div className="study-body">
-      {work && <><h3>{label('Робочий час','Working hours','Рабочее время')}</h3>
+      {work && <>
+        {actions ? <ShiftActions work={work} actions={actions}/> : <h3>{label('Робочий час','Working hours','Рабочее время')}</h3>}
         {parts.map(item=><div key={item.id} className="study-row">
-          <span className="study-time">{item.start} – {item.end}
+          <span className="study-time" data-status={item.status}>{item.start} – {item.end}
             {parts.length>1 && <small>{item.status==='worked'?tr('Відпрацьовано'):tr('Заплановано')}</small>}
             {item.breakMinutes>0 && <small>{tr('Перерва, хв')} · {item.breakMinutes}</small>}
           </span>
@@ -106,14 +136,14 @@ function DayCard({date, shift, status, settings, performance, wage, payments, ch
         <h3>{tr('Нарахування')}</h3>
         {result.lines.map(l=><div key={l.code} className="study-row">
           <span>{l.code==='manual-day'?label('За зміну','Shift earnings','За смену'):lineTitle(l.code,l.title)}</span>
-          <strong>{moneyUA(l.amount)}</strong>
+          <strong><Amount value={l.amount}/></strong>
         </div>)}
-        <div className="study-row study-total">{label('Разом за день','Day total','За день')}<strong>{moneyUA(result.gross)}</strong></div>
+        <div className="study-row study-total">{label('Разом за день','Day total','За день')}<strong><Amount value={result.gross}/></strong></div>
       </div>}
       {worked && !result && <p className="study-hint">{label('Підсумок з урахуванням правил доступний у «Моїх грошах».',
         'See My earnings for the full monthly calculation.','Итог по правилам доступен в «Мои деньги».')}</p>}
       {payments.map(p=><div key={p.id} className="study-row"><span><Wallet size={15}/> {payoutTitle(p.title)}
-        <small>{tr('Заплановані виплати')} · {p.sourceMonth}</small></span><strong>{p.amount===null?'—':moneyUA(p.amount)}</strong></div>)}
+        <small>{tr('Заплановані виплати')} · {p.sourceMonth}</small></span><strong>{p.amount===null?'—':<Amount value={p.amount}/>}</strong></div>)}
       <button type="button" className="btn btn-primary full" onClick={()=>change('edit')}>
         {shift?<PencilLine size={18}/>:<Plus size={18}/>}
         {shift ? label('Редагувати день','Edit day','Изменить день') : label('Додати зміну','Add shift','Добавить смену')}

@@ -1,7 +1,7 @@
 import type {ReactNode} from 'react'
 import {ArrowUpRight, ChevronDown} from 'lucide-react'
 import type {MonthAnalytics} from '../lib/analytics'
-import {moneyUA} from '../lib/salary'
+import {Amount} from './Amount'
 import {tr} from '../lib/presentation'
 import {dateLabel, hours, label, lineTitle, payoutTitle} from './labels'
 
@@ -19,7 +19,7 @@ export function EarningsSummary({active, data, onRules, onCalendar, onPay, child
       <section className="panel">
         <div className="study-night study-gross">
           <h2>{tr('Мої гроші')}</h2>
-          <strong>{result ? moneyUA(result.gross) : '—'}</strong>
+          <strong>{result ? <Amount value={result.gross}/> : '—'}</strong>
           <p>{label('Орієнтовно за відпрацьовані зміни, до утримань','Estimated earnings before deductions','Предварительно за отработанные смены до удержаний')}</p>
         </div>
         <div className="study-body">
@@ -27,7 +27,7 @@ export function EarningsSummary({active, data, onRules, onCalendar, onPay, child
           {data.payError && <p className="form-error" role="alert">{data.payError}</p>}
           {events?.map(e=><div className="study-row study-payout" key={e.id}>
             <span>{payoutTitle(e.title)}<small>{dateLabel(e.date,{day:'numeric',month:'long',year:'numeric'})}</small></span>
-            <strong>{moneyUA(e.amount)}</strong>
+            <strong><Amount value={e.amount}/></strong>
           </div>)}
           <p className="study-hint">{events?.length
             ? label('Прогноз виплат за обраний місяць. Дата виплати може припадати на наступний місяць.',
@@ -41,9 +41,9 @@ export function EarningsSummary({active, data, onRules, onCalendar, onPay, child
         <section className="panel study-body">
           <h2>{tr('Деталізація нарахувань')}</h2>
           {result?.lines.map(line=><div className="study-row" key={line.code}>
-            <span>{lineTitle(line.code,line.title)}</span><strong>{moneyUA(line.amount)}</strong>
+            <span>{lineTitle(line.code,line.title)}</span><strong><Amount value={line.amount}/></strong>
           </div>)}
-          <div className="study-row study-total">{tr('Загалом')} <strong>{result ? moneyUA(result.gross) : '—'}</strong></div>
+          <div className="study-row study-total">{tr('Загалом')} <strong>{result ? <Amount value={result.gross}/> : '—'}</strong></div>
           <button type="button" className="link-button study-link" onClick={onPay}>{tr('Деталі нарахувань')}<ArrowUpRight size={17}/></button>
         </section>
         <section className="panel study-body">

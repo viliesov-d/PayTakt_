@@ -15,12 +15,14 @@ import {webRevision} from './web/design'
 import siteStyles from './web/site.css?inline'
 import calendarFit from './web/calendar-fit.css?inline'
 import panelStyles from './web/panel/panel.css?inline'
+import dayStyles from './web/day-actions.css?inline'
 
 // Include the web theme in the offline shell without applying it to Capacitor.
 if (webRevision) document.documentElement.dataset.webUi = String(webRevision)
 if (webRevision>=15) {
   const style = document.createElement('style')
   style.textContent = siteStyles + (webRevision>=16 ? calendarFit : '') + (webRevision>=17 ? panelStyles : '')
+    + (webRevision>=18 ? dayStyles : '')
   document.head.append(style)
 }
 
