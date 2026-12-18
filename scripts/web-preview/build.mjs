@@ -37,6 +37,16 @@ await build({
       }
     },
     transform(source, id) {
+      // Only the fixed glass surface gets the preview optics. Keep the original
+      // backdrop filter chain, preferences and moving lens in the application.
+      if (id.endsWith('/src/components/OpticalGlass.tsx')) {
+        const panel = replaceOnce(source, 'setMap(makeGlassDisplacementMap(',
+          'setMap(b17 && dock && reflectiveRim ? panelMap(width,height,strength) : makeGlassDisplacementMap(')
+        return `import {panelMap, PanelReflection} from '../../scripts/web-preview/b17/PanelReflection'
+          const b17 = document.documentElement.dataset.review==='b17'
+          ` + replaceOnce(panel, '{dock&&<span className="pt-dock-sheen"/>}',
+            '{dock&&<span className="pt-dock-sheen"/>}{b17 && dock && reflectiveRim && !map && <PanelReflection/>}')
+      }
       if (id.endsWith(entry)) {
         replaced.add('entry')
         const main = replaceOnce(source, "import {initWebPwa} from './lib/webPwa'",
