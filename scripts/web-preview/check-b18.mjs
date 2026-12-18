@@ -40,18 +40,42 @@ async function check(width, theme) {
   })
   assert.deepEqual(fits,{result:true,wraps:true})
 
-  const date = page.locator('.cal-day').nth(15)
-  if (mobile) await date.tap()
-  else await date.press('Enter')
   const card = page.locator('.study-day:visible')
   const actions = card.locator('.shift-actions button')
-  await actions.first().waitFor()
+  const openDay = async day=>{
+    const date = page.locator('.cal-day').nth(day-1)
+    if (mobile) await date.tap()
+    else await date.press('Enter')
+    await actions.first().waitFor()
+  }
+  const extraColor = ()=>actions.last().evaluate(el=>getComputedStyle(el).backgroundColor)
+  if (mobile) await page.setViewportSize({width,height:568})
+  await openDay(15)
+  assert.equal(await actions.last().getAttribute('aria-pressed'),'false')
+  assert.match(await actions.last().innerText(),/Додати 2\sгод/)
+  const idle = await extraColor()
+  if (mobile) await page.locator('dialog .study-close').tap()
+  await openDay(16)
   assert.equal(await actions.count(),2)
   assert.equal(await actions.first().getAttribute('aria-pressed'),'true')
+  assert.equal(await actions.last().getAttribute('aria-pressed'),'true')
+  assert.notEqual(await extraColor(),idle)
   assert.match(await actions.last().innerText(),/Прибрати 2\sгод/)
   assert.equal(await card.locator('.shift-clock strong').innerText(),'10 год')
   assert.equal(await card.locator('.shift-clock svg g').count(),2)
-  assert.ok(await actions.evaluateAll(buttons=>buttons.every(el=>el.offsetHeight>=44 && el.scrollWidth<=el.clientWidth+1)))
+  assert.ok(await actions.evaluateAll(buttons=>buttons.every(el=>el.offsetHeight>=72 && el.scrollWidth<=el.clientWidth+1)))
+  const row = card.locator('.shift-actions')
+  const bounds = await row.boundingBox()
+  const left = await actions.first().boundingBox(), right = await actions.last().boundingBox()
+  assert.ok(right.x - left.x - left.width >= 10)
+  if (mobile) {
+    assert.ok(bounds.y>page.viewportSize().height*.7 && bounds.y+bounds.height<=page.viewportSize().height)
+    const scroll = await card.locator('.study-body').evaluate(el=>{el.scrollTop=el.scrollHeight;return el.scrollTop})
+    assert.ok(scroll>0)
+    assert.deepEqual(await row.boundingBox(),bounds)
+  } else {
+    assert.ok(bounds.y+bounds.height<=(await card.locator('.study-time').first().boundingBox()).y)
+  }
   const transparent = links=>links.evaluateAll(list=>list.length>0 && list.every(el=>{
     const css = getComputedStyle(el)
     return css.backgroundColor==='rgba(0, 0, 0, 0)' && css.backgroundImage==='none' && css.boxShadow==='none'

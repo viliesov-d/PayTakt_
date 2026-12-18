@@ -28,27 +28,79 @@
 .study-night:has(.shift-clock) .shift-planned {color:#b5d9ff}
 .study-time[data-status=planned] {border-color:#5394db}
 .study-day:has(.shift-clock) .study-time[data-status=worked] {border-color:#28a46c}
-.shift-actions {display:flex;align-items:stretch;gap:8px;container-type:inline-size}
+
+/* Keep actions under the clock on desktop and within thumb reach in the day sheet. */
+.study-day>.shift-controls {
+  display:flex;flex-direction:column-reverse;gap:10px;
+  padding:14px var(--review-pad) 16px;border-top:1px solid var(--border);background:var(--panel)
+}
+.study-sheet .study-day:has(>.shift-controls) {overflow:visible}
+.study-day:has(>.shift-controls) .study-body>.study-row:first-child {margin-top:0}
+@media (min-height:480px) {
+  .study-sheet .study-day:has(>.shift-controls) {
+    display:flex;flex-direction:column;max-height:calc(92dvh - 2px - env(safe-area-inset-bottom))
+  }
+  .study-sheet .study-day:has(>.shift-controls) .study-body {
+    overflow-y:auto;overscroll-behavior:contain;min-height:110px;padding-bottom:8px
+  }
+  .study-sheet .study-day :is(.study-night,.shift-controls) {flex:none}
+}
+@media (max-height:479px) {
+  .study-day>.shift-controls {position:sticky;bottom:0}
+}
+@media (max-height:620px) {
+  .study-day:has(>.shift-controls) .study-night {min-height:0;padding-bottom:8px}
+}
+@media (max-height:730px) {
+  .study-day:has(>.shift-controls) .study-pay {margin:14px 0;padding-top:14px}
+  .study-day:has(>.shift-controls) .study-row {margin-block:10px}
+  .study-day:has(>.shift-controls) .study-total {padding-top:12px}
+}
+.shift-controls .form-error {
+  display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.4
+}
+.study-body .shift-controls .form-error {margin-top:10px}
+.shift-controls .form-error svg {flex:none;margin-top:1px}
+.shift-actions {display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:12px;container-type:inline-size}
 .shift-actions button {
-  --tone:#136244;--fill:#def4e9;
-  display:flex;align-items:center;justify-content:center;gap:5px;flex:1;min-width:0;min-height:46px;
-  padding:9px 6px;border-radius:13px;border:1px solid color-mix(in srgb,var(--tone) 22%,var(--fill));
-  background:color-mix(in srgb,var(--fill) 65%,var(--panel));color:var(--tone);
-  font:inherit;font-size:clamp(13px,4.25cqi,15px);font-weight:680;letter-spacing:-.015em;line-height:1.22;
-  text-align:center;text-wrap:balance;touch-action:manipulation;
+  --ink:#175799;--tint:#e5f1ff;--edge:#aecded;--solid:#11714e;--on-solid:#fff;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;
+  min-width:0;min-height:78px;padding:10px 6px;border-radius:16px;
+  border:1px solid var(--edge);background:var(--tint);color:var(--ink);
+  font:inherit;font-size:clamp(.9375rem,4.6cqi,1.0625rem);font-weight:700;letter-spacing:-.02em;
+  text-align:center;text-wrap:balance;line-height:1.2;touch-action:manipulation;
 }
-@container (max-width:300px) {
-  .shift-actions button {gap:3px;padding-inline:4px;letter-spacing:-.025em}
-  .shift-actions button:first-child {flex:1.13}
+.shift-actions .shift-extra {--ink:#8c4507;--tint:#fff1de;--edge:#ebc28f;--solid:#a8480a}
+[data-theme=dark] .shift-actions button {
+  --ink:#bcdeff;--tint:#173553;--edge:#3a668c;--solid:#70e3ac;--on-solid:#082d23
 }
-.shift-actions .shift-extra {--tone:#8b480a;--fill:#fff0d9}
-[data-theme=dark] .shift-actions button {--tone:#93ecc3;--fill:#123d32}
-[data-theme=dark] .shift-actions .shift-extra {--tone:#ffca83;--fill:#49331e}
-.shift-actions button[aria-pressed=true] {background:var(--fill);border-color:color-mix(in srgb,var(--tone) 35%,var(--fill))}
-.shift-actions svg {flex:none;stroke-width:2.35}
-.shift-actions button:disabled {opacity:.65}
+[data-theme=dark] .shift-actions .shift-extra {
+  --ink:#ffda9f;--tint:#412c1b;--edge:#895b31;--solid:#ffb968;--on-solid:#3d2006
+}
+.shift-actions button[aria-pressed=true] {
+  background:var(--solid);color:var(--on-solid);border-color:var(--solid);
+  box-shadow:inset 0 1px 0 #ffffff20
+}
+.shift-symbol {
+  display:grid;place-items:center;flex:none;width:28px;height:28px;border-radius:50%;
+  border:2px solid currentColor
+}
+.shift-symbol svg {stroke-width:2.6}
+.shift-actions [aria-pressed=true] .shift-symbol {color:var(--solid);background:var(--on-solid);border-color:transparent}
+.shift-actions button:only-child {flex-direction:row;gap:10px;min-height:60px}
+.shift-actions button:disabled {opacity:1;cursor:not-allowed;filter:saturate(.52)}
+:root[data-web-ui] .shift-actions button:focus-visible {outline-color:var(--text)}
+@container (max-width:310px) {
+  .shift-actions button:not(:only-child) {min-height:88px;gap:5px;padding:8px 5px}
+  .shift-actions button:not(:only-child) span:last-child {display:grid;align-items:center;min-height:2.4em}
+}
+@media (hover:hover) {
+  .shift-actions button:enabled:hover {box-shadow:inset 0 0 0 1px currentColor}
+}
 @media (prefers-reduced-motion:no-preference) {
-  .shift-actions button {transition:transform .16s var(--review-ease),background-color .2s,border-color .2s}
-  .shift-actions button:active:not(:disabled) {transform:scale(.97)}
+  .shift-actions button {
+    transition:transform .16s var(--review-ease),background-color .2s,color .2s,border-color .2s,box-shadow .2s
+  }
+  .shift-actions button:active:not(:disabled) {transform:scale(.96)}
   .shift-clock svg {animation:pt-in .36s var(--review-ease) backwards}
 }

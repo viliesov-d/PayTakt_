@@ -1,5 +1,5 @@
-import {useLayoutEffect, useMemo, useRef, type KeyboardEvent, type ReactNode} from 'react'
-import {ArrowUpRight, Check, CheckCircle2, ChevronLeft, ChevronRight, Clock3, Minus, PencilLine, Plus, Wallet, X} from 'lucide-react'
+import {useId, useLayoutEffect, useMemo, useRef, type KeyboardEvent, type ReactNode} from 'react'
+import {ArrowUpRight, Check, CheckCircle2, ChevronLeft, ChevronRight, Clock3, LockKeyhole, Minus, PencilLine, Plus, Wallet, X} from 'lucide-react'
 import {buildMonthAnalytics, type PayoutMarker} from '../lib/analytics'
 import {segmentHours, shiftHours, workedHours, type OvertimePreset, type Shift} from '../lib/calendar'
 import type {PerformanceSettings} from '../lib/performance'
@@ -72,30 +72,35 @@ function Sheet({title, panel, close, children}: {title:string, panel:Panel, clos
 
 function ShiftActions({work, actions}: {work:Shift, actions:Actions}) {
   const {disabled, error, preset, onWorked, onOvertime} = actions
+  const errorId = useId()
   const worked = work.status==='worked'
   const extra = work.overtimeExtra
   const duration = preset && hours(segmentHours(extra ?? preset)).replace(' ', '\u00a0')
   const undo = label('Повернути зміну в заплановані','Mark shift as planned','Вернуть смену в запланированные')
-  return <>
-    <div className="shift-actions" role="group" aria-label={label('Дії зі зміною','Shift actions','Действия со сменой')}>
+  return <div className="shift-controls">
+    <div className="shift-actions" role="group" aria-label={label('Дії зі зміною','Shift actions','Действия со сменой')}
+      aria-describedby={error ? errorId : undefined}>
       <button type="button" disabled={disabled} aria-pressed={worked} onClick={onWorked} title={worked ? undo : undefined}>
-        {worked ? <CheckCircle2 size={17} aria-hidden="true"/> : <Check size={17} aria-hidden="true"/>}
+        <span className="shift-symbol" aria-hidden="true"><Check size={20}/></span>
         <span>{worked ? label('Зараховано','Counted','Зачтено') : label('Зарахувати зміну','Count shift','Засчитать смену')}</span>
       </button>
       {preset && <button className="shift-extra" type="button" disabled={disabled} aria-pressed={!!extra}
         aria-label={extra ? undefined : label(`Додати ${duration} до зміни`,`Add ${duration} to shift`,`Добавить ${duration} к смене`)}
         title={tr('Понаднормові')} onClick={onOvertime}>
-        {extra ? <Minus size={17} aria-hidden="true"/> : <Plus size={17} aria-hidden="true"/>}
+        <span className="shift-symbol" aria-hidden="true">{extra ? <Minus size={20}/> : <Plus size={20}/>}</span>
         <span>{extra ? label(`Прибрати ${duration}`,`Remove ${duration}`,`Убрать ${duration}`)
-          : label(`${duration} до зміни`,`${duration} to shift`,`${duration} к смене`)}</span>
+          : label(`Додати ${duration}`,`Add ${duration}`,`Добавить ${duration}`)}</span>
       </button>}
     </div>
-    {error && <p className="form-error" role="alert">{error}</p>}
-  </>
+    {error && <p className="form-error" role="alert" id={errorId}>
+      {disabled && <LockKeyhole size={16} aria-hidden="true"/>}{error}
+    </p>}
+  </div>
 }
 
-function DayCard({date, shift, status, settings, performance, wage, payments, change, onMoney, actions}: Props) {
+function DayCard({date, shift, status, settings, performance, wage, payments, change, onMoney, actions, inSheet}: Props & {inSheet?:boolean}) {
   const work = shift && (shift.dayType ?? 'work') === 'work' ? shift : null
+  const shortcuts = work && actions && <ShiftActions work={work} actions={actions}/>
   const worked = work && workedHours(work) > 0
   const extra = work?.overtimeExtra
   // Show a daily total only if its inputs are independent of the rest of the month.
@@ -120,7 +125,7 @@ function DayCard({date, shift, status, settings, performance, wage, payments, ch
     </div>
     <div className="study-body">
       {work && <>
-        {actions ? <ShiftActions work={work} actions={actions}/> : <h3>{label('Робочий час','Working hours','Рабочее время')}</h3>}
+        {actions ? !inSheet && shortcuts : <h3>{label('Робочий час','Working hours','Рабочее время')}</h3>}
         {parts.map(item=><div key={item.id} className="study-row">
           <span className="study-time" data-status={item.status}>{item.start} – {item.end}
             {parts.length>1 && <small>{item.status==='worked'?tr('Відпрацьовано'):tr('Заплановано')}</small>}
@@ -150,6 +155,7 @@ function DayCard({date, shift, status, settings, performance, wage, payments, ch
       </button>
       <button type="button" className="link-button study-link" onClick={onMoney}>{label('Нарахування за місяць','Monthly earnings','Начисления за месяц')}<ArrowUpRight size={17}/></button>
     </div>
+    {inSheet && shortcuts}
   </section>
 }
 
@@ -159,7 +165,7 @@ export function DayDetails(props: Props) {
   return <>
     <div className="study-side" key={date}><DayCard {...props}/></div>
     {panel && <Sheet panel={panel} title={dateLabel(date,{day:'numeric',month:'long'})} close={()=>change(null)}>
-      {panel==='day' ? <DayCard {...props}/> : children}
+      {panel==='day' ? <DayCard {...props} inSheet/> : children}
     </Sheet>}
   </>
 }

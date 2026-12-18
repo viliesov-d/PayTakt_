@@ -786,8 +786,9 @@ function CalendarPage({ period, shifts, confirmedShifts, queuedShiftEdits, works
         <DayDetails active={webLayout} date={selected} shift={selectedCalendarShift} status={selectedDayStatus}
           actions={webRevision>=18 ? {
             disabled:quickBusy||busy||moneyBusy||draft.date!==selected||!!queuedSyncIssue,
-            error:queuedSyncIssue ? webLabel('Перевір синхронізацію цього дня в редакторі.',
-              'Check sync for this day in the editor.', 'Проверь синхронизацию дня в редакторе.') : status,
+            error:queuedSyncIssue ? webLabel('Дії заблоковано. Перевір синхронізацію в «Налаштування» → «Дані та оновлення».',
+              'Actions locked. Check sync in Settings → Data and updates.',
+              'Действия заблокированы. Проверь синхронизацию в «Настройки» → «Данные и обновления».') : status,
             onWorked:()=>runDayAction((performance.manualDailyPay||cashPrefs.enabled)&&draft.status!=='worked'
               ? ()=>setDayPanel('edit') : quickStatus),
             onOvertime:()=>runDayAction(quickOvertime),
