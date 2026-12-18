@@ -5,7 +5,8 @@ import {density,dispersion,prismFields,railShift} from './maps'
 export function needsPhoneLens() {
   const mode = new URLSearchParams(location.search).get('lens')
   const apple = CSS.supports('-webkit-touch-callout','none') || /iPhone|iPad|iPod/.test(navigator.userAgent)
-  return (mode ? mode==='canvas' : apple) && typeof Path2D!=='undefined' && 'roundRect' in Path2D.prototype
+  const touch = navigator.maxTouchPoints>0 && matchMedia('(pointer: coarse)').matches
+  return (mode ? mode==='canvas' : apple || touch) && typeof Path2D!=='undefined' && 'roundRect' in Path2D.prototype
 }
 
 const D = density

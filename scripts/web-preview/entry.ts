@@ -7,11 +7,12 @@ if (design === 'b1') {
     const revision = Number(design.slice(-1))
     document.title = 'PayTakt · Тест B1.' + revision
     document.documentElement.dataset.review = design
-    void import('./b11/design.css')
-    if (revision>=2) void import('./b12/design.css')
-    if (revision>=3) void import('./b13/dock.css')
-    if (revision>=4) void import('./b14/design.css')
-    if (revision>=5) void import('./b15/prism.css')
+    if (revision<5) {
+      void import('../../src/web/layout.css')
+      if (revision>=2) void import('../../src/web/navigation.css')
+      if (revision>=3) void import('../../src/web/dock.css')
+      if (revision>=4) void import('../../src/web/controls.css')
+    }
   }
   void import('../../src/main')
 }

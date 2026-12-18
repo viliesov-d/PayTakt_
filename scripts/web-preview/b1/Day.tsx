@@ -1,4 +1,4 @@
-import {Dial} from '../Dial'
+import {Dial} from '../../../src/web/Dial'
 import {useState, type FormEvent} from 'react'
 import {ArrowUpRight, Check, CheckCircle2, Clock3, Palmtree, PencilLine, Plus, Wallet} from 'lucide-react'
 import {segmentHours, validateDay, workedHours} from '../../../src/lib/calendar'

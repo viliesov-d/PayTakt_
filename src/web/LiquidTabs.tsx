@@ -1,21 +1,22 @@
+import {webRevision} from './design'
 import {useId, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type PointerEvent} from 'react'
-import {OpticalGlass} from '../../../src/components/OpticalGlass'
-import {makeGlassDisplacementMap, type GlassMap} from '../../../src/lib/glassOptics'
-import {navigationKeyIndex, navigationPosition} from '../../../src/lib/navigationSlider'
-import {dockOverlayAlpha, dockOpticalBlurPx} from '../../../src/lib/uiPreferences'
-import {MobileTabs} from '../b12/Navigation'
+import {OpticalGlass} from '../components/OpticalGlass'
+import {makeGlassDisplacementMap, type GlassMap} from '../lib/glassOptics'
+import {navigationKeyIndex, navigationPosition} from '../lib/navigationSlider'
+import {dockOverlayAlpha, dockOpticalBlurPx} from '../lib/uiPreferences'
+import {MobileTabs} from './Navigation'
 import {dockMotion} from './motion'
-import {LensFilters,lensVectors} from '../b14/Lens'
-import {Prism} from '../b15/Prism'
-import {needsPhoneLens} from '../b15/phone'
+import {LensFilters,lensVectors} from './Lens'
+import {Prism} from './Prism'
+import {needsPhoneLens} from './phone'
 
 type Props<T extends string> = ComponentProps<typeof MobileTabs<T>>
 type Gesture = {id:number, start:number, index:number, dragging:boolean, first:number, last:number, tracking?:AbortController}
-const b15 = document.documentElement.dataset.review==='b15'
-const b14 = b15 || document.documentElement.dataset.review==='b14'
-const phone = b15 && needsPhoneLens()
+const b15 = webRevision>=15
+const b14 = webRevision>=14
+const phone = b15 && typeof window!=='undefined' && needsPhoneLens()
 
-export function ReviewTabs<T extends string>(props:Props<T>) {
+export function BrowserTabs<T extends string>(props:Props<T>) {
   return props.appearanceStyle==='glass' ? <LiquidTabs {...props}/> : <MobileTabs {...props}/>
 }
 

@@ -1,4 +1,4 @@
-import {getPresentation, locale, tr} from '../../../src/lib/presentation'
+import {getPresentation, locale, tr} from '../lib/presentation'
 
 export function label(uk: string, en: string, ru: string) {
   return {uk, en, ru}[getPresentation().language]

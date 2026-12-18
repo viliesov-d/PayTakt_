@@ -1,4 +1,4 @@
-import {phoneLens} from '../b15/phone'
+import {phoneLens} from './phone'
 
 // Values are in tab intervals, so changing orientation preserves the target.
 type Spring = {position:number, velocity:number}

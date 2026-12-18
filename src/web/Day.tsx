@@ -1,11 +1,11 @@
 import {useLayoutEffect, useMemo, useRef, type KeyboardEvent, type ReactNode} from 'react'
 import {ArrowUpRight, CheckCircle2, ChevronLeft, ChevronRight, Clock3, PencilLine, Plus, Wallet, X} from 'lucide-react'
-import {buildMonthAnalytics, type PayoutMarker} from '../../../src/lib/analytics'
-import {segmentHours, shiftHours, workedHours, type Shift} from '../../../src/lib/calendar'
-import type {PerformanceSettings} from '../../../src/lib/performance'
-import {moneyUA, type PaySettings} from '../../../src/lib/salary'
-import {tr} from '../../../src/lib/presentation'
-import {Dial} from '../Dial'
+import {buildMonthAnalytics, type PayoutMarker} from '../lib/analytics'
+import {segmentHours, shiftHours, workedHours, type Shift} from '../lib/calendar'
+import type {PerformanceSettings} from '../lib/performance'
+import {moneyUA, type PaySettings} from '../lib/salary'
+import {tr} from '../lib/presentation'
+import {Dial} from './Dial'
 import {dateLabel, hours, label, lineTitle, payoutTitle} from './labels'
 
 export function moveFocus(event: KeyboardEvent<HTMLButtonElement>) {
@@ -123,7 +123,7 @@ function DayCard({date, shift, status, settings, performance, wage, payments, ch
   </section>
 }
 
-export function ReviewDay(props: Props) {
+export function DayDetails(props: Props) {
   const {active, children, panel, date, change} = props
   if (!active) return children
   return <>

@@ -19,6 +19,10 @@ await build({
     name: 'paytakt-private-preview',
     enforce: 'pre',
     async load(id) {
+      if (id.endsWith('/src/web/design.ts')) {
+        return `export const webRevision = Number(document.documentElement.dataset.review?.slice(1)) || 0
+          export const webLayout = webRevision>=11`
+      }
       if (id.endsWith('/src/lib/firebase.ts')) {
         replaced.add('firebase')
         return readFile(new URL('./client.ts', import.meta.url), 'utf8')

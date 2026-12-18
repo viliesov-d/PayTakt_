@@ -38,6 +38,13 @@ test('device appearance round-trips and recovers from invalid storage',()=>{
     setItem:(key,value)=>storage.set(key,value),
   }
   try{
+    assert.equal(readAppearance('glass').style,'glass')
+    assert.equal(storage.size,0,'opening the web layout must not overwrite any preference')
+    for(const style of ['classic','soft','oled']){
+      const saved={...DEFAULT_APPEARANCE,style,gradient:'ocean',dockTransparency:54}
+      saveAppearance(saved)
+      assert.deepEqual(readAppearance('glass'),saved)
+    }
     const custom={style:'glass',gradient:'custom',from:'#123456',to:'#abcdef',angle:45,dockTransparency:25,dockBlur:50}
     assert.deepEqual(saveAppearance(custom),custom)
     assert.equal(storage.has(APPEARANCE_STORAGE_KEY),true)

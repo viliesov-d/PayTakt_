@@ -1,4 +1,7 @@
-import {useMemo,useState} from 'react'
+import {webLayout,type ViewPeriod} from '../web/design'
+import {Period} from '../web/Day'
+import {EarningsSummary} from '../web/Money'
+import {useEffect,useMemo,useState} from 'react'
 import {ArrowUpRight,CalendarDays,ChevronLeft,ChevronRight,Clock3,Info,Timer,Wallet,ReceiptText,ChevronDown} from 'lucide-react'
 import {buildMonthAnalytics,payoutsInMonth,recentMonths,shiftMonth} from '../lib/analytics'
 import {moneyUA,type PaySettings} from '../lib/salary'
@@ -9,13 +12,16 @@ import {activeDailyCash,estimatedDailyBaseWage,type DailyCash,type CashPreferenc
 import {type PerformanceSettings} from '../lib/performance'
 import {PerformanceSummary} from './PerformanceSummary'
 
-type Props={shifts:Shift[];workspaceName:string;settings:PaySettings|null;cashRecords:DailyCash[];cashPrefs:CashPreferences;performance:PerformanceSettings;monthlyTargets:Record<string,number>;dailyWages:Record<string,number>;onSaveTarget:(month:string,amount:number)=>Promise<void>;onResetTarget:(month:string)=>Promise<void>;salesByMonth:Record<string,number>;unitsByMonth:Record<string,number>;
+type Props={period?:ViewPeriod|null;shifts:Shift[];workspaceName:string;settings:PaySettings|null;cashRecords:DailyCash[];cashPrefs:CashPreferences;performance:PerformanceSettings;monthlyTargets:Record<string,number>;dailyWages:Record<string,number>;onSaveTarget:(month:string,amount:number)=>Promise<void>;onResetTarget:(month:string)=>Promise<void>;salesByMonth:Record<string,number>;unitsByMonth:Record<string,number>;
   onCalendar:()=>void;onRules:()=>void;onPay:()=>void}
 const monthLabel=(key:string)=>new Intl.DateTimeFormat(locale(),{month:'long',year:'numeric'}).format(new Date(`${key}-01T12:00:00`))
 const shortMonth=(key:string)=>new Intl.DateTimeFormat(locale(),{month:'short'}).format(new Date(`${key}-01T12:00:00`))
 const fmt=(value:number)=>value.toLocaleString('uk-UA',{maximumFractionDigits:2})
-export function StatisticsPage({shifts,workspaceName,settings,cashRecords,cashPrefs,salesByMonth,unitsByMonth,onCalendar,onRules,onPay,performance,monthlyTargets,onSaveTarget,onResetTarget,dailyWages}:Props){
-  const [month,setMonth]=useState(toDateKey(new Date()).slice(0,7))
+export function StatisticsPage({period,shifts,workspaceName,settings,cashRecords,cashPrefs,salesByMonth,unitsByMonth,onCalendar,onRules,onPay,performance,monthlyTargets,onSaveTarget,onResetTarget,dailyWages}:Props){
+  const [month,setMonth]=useState((period?.date || toDateKey(new Date())).slice(0,7))
+  useEffect(()=>{
+    if (period && !period.date.startsWith(month)) period.date = month + '-01'
+  },[period,month])
   const cashByMonth=useMemo(()=>{const totals:Record<string,number>={};for(const entry of activeDailyCash(cashRecords,shifts))totals[entry.date.slice(0,7)]=(totals[entry.date.slice(0,7)]??0)+entry.amount;return totals},[cashRecords,shifts])
   const metrics=useMemo(()=>buildMonthAnalytics(shifts,month,settings,salesByMonth[month]??0,unitsByMonth[month]??0,performance,monthlyTargets[month]??performance.defaultTarget,cashByMonth[month]??0,dailyWages),[shifts,month,settings,salesByMonth,unitsByMonth,performance,monthlyTargets,cashByMonth,dailyWages])
   const payments=useMemo(()=>payoutsInMonth(shifts,month,settings,salesByMonth,unitsByMonth,performance,monthlyTargets,cashByMonth,dailyWages),[shifts,month,settings,salesByMonth,unitsByMonth,performance,monthlyTargets,cashByMonth,dailyWages])
@@ -32,7 +38,9 @@ export function StatisticsPage({shifts,workspaceName,settings,cashRecords,cashPr
   const trendMax=Math.max(1,...trend.map(m=>m.result?.gross??0))
   const plannedPayment=payments.reduce((sum,e)=>sum+(e.amount??0),0)
   return <>
-    <div className="section-head stats-section-head"><div><div className="eyebrow">{tr("АНАЛІТИКА ЧАСУ Й ОПЛАТИ")}</div><h2>{tr("Моя статистика")}</h2><p className="subtitle">{workspaceName} · усі показники з календаря й налаштувань зарплати</p></div>
+    {webLayout && <Period month={month} move={n=>setMonth(v=>shiftMonth(v,n))}
+      today={()=>setMonth(toDateKey(new Date()).slice(0,7))}/>}
+      <EarningsSummary active={webLayout} data={metrics} onRules={onRules} onPay={onPay} onCalendar={onCalendar}><div className="section-head stats-section-head"><div><div className="eyebrow">{tr("АНАЛІТИКА ЧАСУ Й ОПЛАТИ")}</div><h2>{tr("Моя статистика")}</h2><p className="subtitle">{workspaceName} · усі показники з календаря й налаштувань зарплати</p></div>
       <div className="stats-month-nav"><button type="button" aria-label="Попередній місяць" onClick={()=>setMonth(v=>shiftMonth(v,-1))}><ChevronLeft size={18}/></button><label><span>{tr("Період")}</span><input type="month" aria-label="Місяць статистики" min="1900-01" max="2100-12" value={month} onChange={e=>{if(e.target.value)setMonth(e.target.value)}}/></label><button type="button" aria-label="Наступний місяць" onClick={()=>setMonth(v=>shiftMonth(v,1))}><ChevronRight size={18}/></button></div>
     </div>
     <div className="stats-v09-grid">
@@ -81,6 +89,6 @@ export function StatisticsPage({shifts,workspaceName,settings,cashRecords,cashPr
     <section className="panel"><div className="panel-title"><div><h3>{tr("Календар очікуваних виплат")}</h3><p>Аванс, зарплата та премії, що заплановані на {monthLabel(month)}</p></div><span className="pill mint-pill">{payments.length} подій</span></div>
       {payments.length? <><div className="stats-payout-list">{payments.map(p=><div className="stats-payout-row" key={p.id}><div className="stats-payout-date"><strong>{p.date.slice(-2)}</strong><small>{shortMonth(p.date.slice(0,7))}</small></div><div className="stats-payout-info"><strong>{p.title}</strong><small>За {monthLabel(p.sourceMonth)} · {p.source==='bonus'?'премія':'зарплата'}</small></div><strong className="stats-payout-value">{p.amount===null?'Сума ще невідома':moneyUA(p.amount)}</strong></div>)}</div><div className="stats-payout-total"><span>{tr("Прогноз сум із доступними нарахуваннями")}</span><strong>{moneyUA(plannedPayment)}</strong></div></>:<p className="stats-small-note">{tr("На цей місяць немає запланованих виплат. Перевір дати в «Правилах оплати».")}</p>}
       <p className="stats-small-note">Це прогноз за графіком виплат, а не підтвердження надходження грошей. Не включає податки та фактично отримані суми.</p>
-    </section>
+    </section></EarningsSummary>
   </>
 }

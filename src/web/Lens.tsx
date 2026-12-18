@@ -1,4 +1,4 @@
-import type {GlassMap} from '../../../src/lib/glassOptics'
+import type {GlassMap} from '../lib/glassOptics'
 
 // A rounded capsule has two semicircular ends and a straight central section.
 // Its normals are analytic. Keep the centre neutral, with a single smooth bend

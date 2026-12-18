@@ -1,4 +1,4 @@
-import {segmentHours, type Shift} from '../../src/lib/calendar'
+import {segmentHours, type Shift} from '../lib/calendar'
 
 // A 24-hour dial. Each tick represents half an hour. The printed times are the accessible equivalent.
 export function Dial({entry, label}: {entry: Shift, label: string}) {

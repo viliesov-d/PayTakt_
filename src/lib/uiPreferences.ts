@@ -1,5 +1,5 @@
 /** Device-local visual preferences. No Firestore schema changes or payroll side effects. */
-export type UIStyle = 'classic' | 'glass' | 'soft'
+export type UIStyle = 'classic' | 'glass' | 'soft' | 'oled'
 export type GradientPreset = 'none' | 'mint' | 'ocean' | 'sunset' | 'violet' | 'custom'
 export type AppearancePreferences = {
   style: UIStyle
@@ -27,7 +27,7 @@ export const GRADIENT_COLORS: Record<Exclude<GradientPreset, 'none' | 'custom'>,
 }
 
 const isStyle = (value:unknown):value is UIStyle =>
-  value === 'classic' || value === 'glass' || value === 'soft'
+  value === 'classic' || value === 'glass' || value === 'soft' || value === 'oled'
 const isGradient = (value:unknown):value is GradientPreset =>
   value === 'none' || value === 'mint' || value === 'ocean' ||
   value === 'sunset' || value === 'violet' || value === 'custom'
@@ -86,12 +86,13 @@ export function gradientCss(value:AppearancePreferences):string {
   return `linear-gradient(${pref.angle}deg, ${pref.from}, ${pref.to})`
 }
 
-export function readAppearance():AppearancePreferences {
+export function readAppearance(defaultStyle:UIStyle='classic'):AppearancePreferences {
+  const fallback={...DEFAULT_APPEARANCE,style:defaultStyle}
   try {
-    if(typeof localStorage==='undefined')return {...DEFAULT_APPEARANCE}
+    if(typeof localStorage==='undefined')return fallback
     const raw=localStorage.getItem(APPEARANCE_STORAGE_KEY)
-    return raw?normalizeAppearance(JSON.parse(raw)):{...DEFAULT_APPEARANCE}
-  } catch { return {...DEFAULT_APPEARANCE} }
+    return raw?normalizeAppearance(JSON.parse(raw)):fallback
+  } catch { return fallback }
 }
 
 export function saveAppearance(value:AppearancePreferences):AppearancePreferences {

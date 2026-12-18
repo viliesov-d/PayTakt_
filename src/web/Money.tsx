@@ -1,15 +1,15 @@
 import type {ReactNode} from 'react'
 import {ArrowUpRight, ChevronDown} from 'lucide-react'
-import type {MonthAnalytics} from '../../../src/lib/analytics'
-import {moneyUA} from '../../../src/lib/salary'
-import {tr} from '../../../src/lib/presentation'
+import type {MonthAnalytics} from '../lib/analytics'
+import {moneyUA} from '../lib/salary'
+import {tr} from '../lib/presentation'
 import {dateLabel, hours, label, lineTitle, payoutTitle} from './labels'
 
 type Props = {
   active:boolean, data:MonthAnalytics, children:ReactNode,
   onRules:()=>void, onCalendar:()=>void, onPay:()=>void
 }
-export function ReviewMoney({active, data, onRules, onCalendar, onPay, children}:Props) {
+export function EarningsSummary({active, data, onRules, onCalendar, onPay, children}:Props) {
   if (!active) return children
   const {result, forecast, weeks} = data
   const peak = Math.max(1,...weeks.map(w=>w.worked))

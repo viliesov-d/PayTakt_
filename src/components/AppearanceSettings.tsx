@@ -1,3 +1,4 @@
+import {webLayout} from '../web/design'
 import {Check, Droplets, Moon, Monitor, Palette, RotateCcw, Sparkles, Sun} from 'lucide-react'
 import type {ThemeChoice} from '../lib/data'
 import type {Language} from '../lib/presentation'
@@ -16,6 +17,7 @@ type Props={
 
 const translations={
   uk:{
+    oled:'OLED',oledSub:'Чистий чорний',
     heading:'Зовнішній вигляд',subtitle:'Налаштуй PayTakt під себе.',
     style:'Стиль',classic:'Звичайний',classicSub:'Як зараз',glass:'Liquid Glass',glassSub:'Скляні панелі',soft:'Soft Minimal',softSub:'М’який мінімалізм',
     theme:'Тема',light:'Світла',dark:'Темна',system:'Авто',
@@ -28,6 +30,7 @@ const translations={
     opaque:'Непрозора',clear:'Прозора',
   },
   en:{
+    oled:'OLED',oledSub:'True black',
     heading:'Appearance',subtitle:'Make PayTakt yours.',
     style:'Style',classic:'Classic',classicSub:'Original',glass:'Liquid Glass',glassSub:'Frosted panels',soft:'Soft Minimal',softSub:'Calm and clean',
     theme:'Theme',light:'Light',dark:'Dark',system:'Auto',
@@ -40,6 +43,7 @@ const translations={
     opaque:'Opaque',clear:'Transparent',
   },
   ru:{
+    oled:'OLED',oledSub:'Чистый чёрный',
     heading:'Оформление',subtitle:'Настрой PayTakt под себя.',
     style:'Стиль',classic:'Обычный',classicSub:'Как сейчас',glass:'Liquid Glass',glassSub:'Стеклянные панели',soft:'Soft Minimal',softSub:'Мягкий минимализм',
     theme:'Тема',light:'Светлая',dark:'Тёмная',system:'Авто',
@@ -53,11 +57,12 @@ const translations={
   },
 }
 
-const styles: {id:UIStyle;icon:typeof Palette;name:'classic'|'glass'|'soft';description:'classicSub'|'glassSub'|'softSub'}[]=[
+const styles: {id:UIStyle;icon:typeof Palette;name:UIStyle;description:'classicSub'|'glassSub'|'softSub'|'oledSub'}[]=[
   {id:'classic',icon:Palette,name:'classic',description:'classicSub'},
   {id:'glass',icon:Droplets,name:'glass',description:'glassSub'},
   {id:'soft',icon:Sparkles,name:'soft',description:'softSub'},
 ]
+if(webLayout)styles.push({id:'oled',icon:Moon,name:'oled',description:'oledSub'})
 const gradients: GradientPreset[]=['none','mint','ocean','sunset','violet','custom']
 const themeOptions: {id:ThemeChoice;icon:typeof Sun;label:'light'|'dark'|'system'}[]=[
   {id:'light',icon:Sun,label:'light'},{id:'dark',icon:Moon,label:'dark'},{id:'system',icon:Monitor,label:'system'},
@@ -76,7 +81,7 @@ export function AppearanceSettings({value,onChange,theme,onThemeChange,language}
       {styles.map(({id,icon:Icon,name,description})=><button
         key={id} type="button" aria-pressed={value.style===id}
         className={`appearance-style-card is-${id} ${value.style===id?'selected':''}`}
-        onClick={()=>onChange({...value,style:id})}>
+        onClick={()=>{if(id==='oled') onThemeChange('dark'); onChange({...value,style:id})}}>
         <span className="appearance-style-visual" aria-hidden="true">
           <span className="appearance-faux-header"/>
           <span className="appearance-faux-content"><i/><i/><i/></span>

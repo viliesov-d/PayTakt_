@@ -1,7 +1,7 @@
 import {useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode} from 'react'
-import {OpticalGlass} from '../../../src/components/OpticalGlass'
-import {navigationKeyIndex, navigationPosition} from '../../../src/lib/navigationSlider'
-import {dockFrostBlurPx, dockOverlayAlpha} from '../../../src/lib/uiPreferences'
+import {OpticalGlass} from '../components/OpticalGlass'
+import {navigationKeyIndex, navigationPosition} from '../lib/navigationSlider'
+import {dockFrostBlurPx, dockOverlayAlpha} from '../lib/uiPreferences'
 
 type Item<T> = {id:T, label:string, icon:ReactNode}
 type Props<T> = {items:Item<T>[], activeId:T, appearanceStyle:string, dockTransparency:number, dockBlur:number, onSelect:(id:T)=>void}
