@@ -7,7 +7,6 @@ if (design === 'b1') {
     const revision = Number(design.slice(-1))
     document.title = 'PayTakt · Тест B1.' + revision
     document.documentElement.dataset.review = design
-    if (revision===7) void import('./b17/panel.css')
     if (revision<5) {
       void import('../../src/web/layout.css')
       if (revision>=2) void import('../../src/web/navigation.css')

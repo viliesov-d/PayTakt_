@@ -9,12 +9,14 @@ import {dockMotion} from './motion'
 import {LensFilters,lensVectors} from './Lens'
 import {Prism} from './Prism'
 import {needsPhoneLens} from './phone'
+import {panelMap,PanelReflection} from './panel/PanelReflection'
 
 type Props<T extends string> = ComponentProps<typeof MobileTabs<T>>
 type Gesture = {id:number, start:number, index:number, dragging:boolean, first:number, last:number, tracking?:AbortController}
 const b15 = webRevision>=15
 const b14 = webRevision>=14
 const phone = b15 && typeof window!=='undefined' && needsPhoneLens()
+const panelOptics = webRevision>=17 ? {map:panelMap,fallback:<PanelReflection/>} : undefined
 
 export function BrowserTabs<T extends string>(props:Props<T>) {
   return props.appearanceStyle==='glass' ? <LiquidTabs {...props}/> : <MobileTabs {...props}/>
@@ -162,7 +164,7 @@ function LiquidTabs<T extends string>({items,activeId,dockTransparency,dockBlur,
       '--rail':b14 ? `url("#${filterId}-rail")` : undefined,
       '--rim-dark-filter':b15 ? `url("#${filterId}-dark")` : undefined} as CSSProperties}>
     <span className="b13-surface" aria-hidden="true">
-      <span className="b13-bar"><OpticalGlass dock reflectiveRim radius={32} strength={30}/></span>
+      <span className="b13-bar"><OpticalGlass dock reflectiveRim radius={32} strength={30} optics={panelOptics}/></span>
       <span className="b13-plain">{b14 && <span className="b14-rail"/>}{ink}</span>
       <span className="b13-lens">
         {b15 ? <Prism name={filterId}/> : <Refraction name={filterId}/>}

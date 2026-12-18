@@ -14,12 +14,13 @@ import './styles/web-liquid-dock.css'
 import {webRevision} from './web/design'
 import siteStyles from './web/site.css?inline'
 import calendarFit from './web/calendar-fit.css?inline'
+import panelStyles from './web/panel/panel.css?inline'
 
 // Include the web theme in the offline shell without applying it to Capacitor.
 if (webRevision) document.documentElement.dataset.webUi = String(webRevision)
 if (webRevision>=15) {
   const style = document.createElement('style')
-  style.textContent = webRevision>=16 ? siteStyles + calendarFit : siteStyles
+  style.textContent = siteStyles + (webRevision>=16 ? calendarFit : '') + (webRevision>=17 ? panelStyles : '')
   document.head.append(style)
 }
 

@@ -1,10 +1,10 @@
 /* Paint only the stationary rail. Its existing clip cuts out the moving lens.
    The panel's fill, backdrop blur, hit areas and all lens styles stay in B1.6. */
 @media (max-width:880px) and (prefers-contrast:no-preference) and (forced-colors:none) {
-  :root[data-review=b17][data-ui-style=glass] .b13-dock .b13-bar {
+  :root[data-web-ui][data-ui-style=glass] .b13-dock .b13-bar {
     box-shadow:0 1px 2px rgb(var(--shade) / .045),0 7px 19px -5px rgb(var(--shade) / .13);
   }
-  :root[data-review=b17] .b13-plain > .b14-rail {
+  :root[data-web-ui] .b13-plain > .b14-rail {
     --edge-ink:rgb(19 29 43 / .28);
     --edge-light:rgb(255 255 255 / .97);
     --edge-bottom:rgb(255 255 255 / .62);
@@ -12,12 +12,12 @@
       inset 0 1.25px .8px var(--edge-light),inset 0 -1px .8px var(--edge-bottom),
       inset 0 4px 6px -4px rgb(var(--shade) / .11),inset 0 -4px 7px -6px rgb(var(--shade) / .16);
   }
-  :root[data-review=b17][data-theme=dark] .b13-plain > .b14-rail {
+  :root[data-web-ui][data-theme=dark] .b13-plain > .b14-rail {
     --edge-ink:rgb(0 4 12 / .58);
     --edge-light:rgb(244 249 255 / .52);
     --edge-bottom:rgb(224 237 255 / .28);
   }
-  :root[data-review=b17] .b13-plain > .b14-rail::before {
+  :root[data-web-ui] .b13-plain > .b14-rail::before {
     content:'';position:absolute;inset:0;border-radius:inherit;padding:1.2px;
     background:linear-gradient(143deg,var(--edge-ink) 2%,var(--edge-light) 11%,transparent 28% 67%,
       var(--edge-light) 87%,var(--edge-ink) 98%);
@@ -25,7 +25,7 @@
     mask:linear-gradient(white 0 0) content-box,linear-gradient(white 0 0);
     -webkit-mask-composite:xor;mask-composite:exclude;
   }
-  :root[data-review=b17] .b13-plain > .b14-rail::after {
+  :root[data-web-ui] .b13-plain > .b14-rail::after {
     content:'';position:absolute;inset:1px;border-radius:inherit;
     background:radial-gradient(ellipse 45px 6px at 8% 0,var(--edge-light),transparent),
       radial-gradient(ellipse 40px 5px at 92% 100%,var(--edge-light),transparent);
@@ -36,6 +36,6 @@
   filter:blur(var(--frost)) saturate(1.3);
 }
 @media (prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active) {
-  .b17-reflection,:root[data-review=b17] .b13-plain > .b14-rail::before,
-  :root[data-review=b17] .b13-plain > .b14-rail::after {display:none}
+  .b17-reflection,:root[data-web-ui] .b13-plain > .b14-rail::before,
+  :root[data-web-ui] .b13-plain > .b14-rail::after {display:none}
 }
