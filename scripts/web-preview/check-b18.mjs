@@ -60,6 +60,19 @@ async function check(width, theme) {
   assert.equal(await actions.first().getAttribute('aria-pressed'),'true')
   assert.equal(await actions.last().getAttribute('aria-pressed'),'true')
   assert.notEqual(await extraColor(),idle)
+  const palette = await actions.evaluateAll(buttons=>buttons.map(button=>{
+    const style = getComputedStyle(button)
+    const icon = getComputedStyle(button.querySelector('.shift-symbol'))
+    return [style.backgroundColor,style.color,style.borderTopColor,icon.backgroundColor,icon.color]
+      .map(rgb=>rgb.match(/\d+/g).map(n=>Number(n).toString(16).padStart(2,'0')).join(''))
+  }))
+  assert.deepEqual(palette,theme==='dark' ? [
+    ['295951','d0f9e5','4e8b79','9fe1c3','174b3b'],
+    ['79463c','ffe6d8','bd7b68','ffc3aa','69362c'],
+  ] : [
+    ['bdebd6','18553f','8bd3b4','237755','f2fff8'],
+    ['ffcab4','75341f','ebaa8d','9a4931','fff4ed'],
+  ])
   assert.match(await actions.last().innerText(),/Прибрати 2\sгод/)
   assert.equal(await card.locator('.shift-clock strong').innerText(),'10 год')
   assert.equal(await card.locator('.shift-clock svg g').count(),2)

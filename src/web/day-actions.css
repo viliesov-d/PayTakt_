@@ -63,22 +63,32 @@
 .shift-controls .form-error svg {flex:none;margin-top:1px}
 .shift-actions {display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:12px;container-type:inline-size}
 .shift-actions button {
-  --ink:#175799;--tint:#e5f1ff;--edge:#aecded;--solid:#11714e;--on-solid:#fff;
+  --ink:#175799;--tint:#e5f1ff;--edge:#aecded;
+  --active-fill:#bdebd6;--active-ink:#18553f;--active-edge:#8bd3b4;
+  --symbol-fill:#237755;--symbol-ink:#f2fff8;
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;
   min-width:0;min-height:78px;padding:10px 6px;border-radius:16px;
   border:1px solid var(--edge);background:var(--tint);color:var(--ink);
   font:inherit;font-size:clamp(.9375rem,4.6cqi,1.0625rem);font-weight:700;letter-spacing:-.02em;
   text-align:center;text-wrap:balance;line-height:1.2;touch-action:manipulation;
 }
-.shift-actions .shift-extra {--ink:#8c4507;--tint:#fff1de;--edge:#ebc28f;--solid:#a8480a}
+.shift-actions .shift-extra {
+  --ink:#8c4507;--tint:#fff1de;--edge:#ebc28f;
+  --active-fill:#ffcab4;--active-ink:#75341f;--active-edge:#ebaa8d;
+  --symbol-fill:#9a4931;--symbol-ink:#fff4ed
+}
 [data-theme=dark] .shift-actions button {
-  --ink:#bcdeff;--tint:#173553;--edge:#3a668c;--solid:#70e3ac;--on-solid:#082d23
+  --ink:#bcdeff;--tint:#173553;--edge:#3a668c;
+  --active-fill:#295951;--active-ink:#d0f9e5;--active-edge:#4e8b79;
+  --symbol-fill:#9fe1c3;--symbol-ink:#174b3b
 }
 [data-theme=dark] .shift-actions .shift-extra {
-  --ink:#ffda9f;--tint:#412c1b;--edge:#895b31;--solid:#ffb968;--on-solid:#3d2006
+  --ink:#ffda9f;--tint:#412c1b;--edge:#895b31;
+  --active-fill:#79463c;--active-ink:#ffe6d8;--active-edge:#bd7b68;
+  --symbol-fill:#ffc3aa;--symbol-ink:#69362c
 }
 .shift-actions button[aria-pressed=true] {
-  background:var(--solid);color:var(--on-solid);border-color:var(--solid);
+  background:var(--active-fill);color:var(--active-ink);border-color:var(--active-edge);
   box-shadow:inset 0 1px 0 #ffffff20
 }
 .shift-symbol {
@@ -86,7 +96,9 @@
   border:2px solid currentColor
 }
 .shift-symbol svg {stroke-width:2.6}
-.shift-actions [aria-pressed=true] .shift-symbol {color:var(--solid);background:var(--on-solid);border-color:transparent}
+.shift-actions [aria-pressed=true] .shift-symbol {
+  color:var(--symbol-ink);background:var(--symbol-fill);border-color:transparent
+}
 .shift-actions button:only-child {flex-direction:row;gap:10px;min-height:60px}
 .shift-actions button:disabled {opacity:1;cursor:not-allowed;filter:saturate(.52)}
 :root[data-web-ui] .shift-actions button:focus-visible {outline-color:var(--text)}
