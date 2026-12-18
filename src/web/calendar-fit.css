@@ -1,0 +1,52 @@
+/* Tapping a date opens its details. Keep the live status for screen readers,
+   and keep the visible date if the user disabled the details panel. */
+@media (max-width:899px) {
+  :root[data-web-ui] .calendar-editor-jump {display:none}
+  :root[data-web-ui] .calendar-selection-bar:has(.calendar-editor-jump) {
+    position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);
+    margin:0;padding:0;border:0;white-space:nowrap;
+  }
+}
+
+/* Give the grid the space left after the header, legend, totals and safe area.
+   Extra blocks and larger text can still grow the page normally. */
+@media (max-width:880px) {
+  :root[data-web-ui] .app-shell[data-screen=calendar] {
+    display:flex;flex-direction:column;min-height:100dvh;
+  }
+  :root[data-web-ui] [data-screen=calendar] :is(.main-column,.main-content,.page-motion,
+      .calendar-custom-layout,.calendar-primary-stack,.calendar-custom-block:has(>.calendar-panel),
+      .calendar-panel,.calendar-grid-viewport) {
+    display:flex;flex-direction:column;flex:1 0 auto;
+  }
+  :root[data-web-ui] [data-screen=calendar] .calendar-custom-layout {align-items:stretch;gap:0}
+  :root[data-web-ui] .cal-grid {flex:1 0 auto;grid-template-rows:max-content}
+  :root[data-web-ui] .cal-day {min-height:44px}
+}
+
+@media (max-width:620px) and (max-height:780px) {
+  :root[data-web-ui] [data-screen=calendar] .main-content {padding-top:0}
+  :root[data-web-ui] [data-screen=calendar] .zmina-header-main {min-height:50px;padding-block:4px}
+  :root[data-web-ui] [data-screen=calendar] .demo-banner {margin-bottom:3px}
+  :root[data-web-ui] .calendar-layout-options {margin-bottom:6px}
+  :root[data-web-ui] .calendar-panel {padding-block:6px}
+  :root[data-web-ui] .calendar-view-options {margin-bottom:1px}
+  :root[data-web-ui] .cal-grid {row-gap:2px}
+  :root[data-web-ui] .cal-weekday {padding-block:2px}
+  :root[data-web-ui] .cal-day {min-height:clamp(34px,10dvh - 27px,44px);padding-block:1px;gap:1px}
+  :root[data-web-ui] .cal-legend {margin-top:6px;row-gap:3px}
+  :root[data-web-ui] .calendar-primary-stack {gap:6px}
+  :root[data-web-ui] .calendar-month-highlights {padding-block:5px}
+}
+
+@media (max-width:620px) and (max-height:630px) {
+  :root[data-web-ui] [data-screen=calendar] .zmina-header-main {min-height:44px;padding-block:2px}
+  :root[data-web-ui] .calendar-layout-options {margin-bottom:3px}
+  :root[data-web-ui] .calendar-panel {padding-block:4px}
+  :root[data-web-ui] .calendar-view-options :is(button,.calendar-payout-switch) {min-height:34px}
+  :root[data-web-ui] .cal-weekday {padding-block:1px}
+  :root[data-web-ui] .cal-day {padding-block:0;gap:0}
+  :root[data-web-ui] .cal-legend {margin-top:4px;gap:2px 6px;font-size:10px}
+  :root[data-web-ui] .calendar-primary-stack {gap:4px}
+  :root[data-web-ui] .calendar-month-highlights {padding-block:2px}
+}
