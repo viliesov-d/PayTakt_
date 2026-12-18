@@ -548,6 +548,10 @@ const translations: Record<string, { en: string; ru: string }> = {
     "en": "Sick leave",
     "ru": "Больничный"
   },
+  "За свій рахунок": {
+    "en": "Unpaid leave",
+    "ru": "За свой счёт"
+  },
   "НОВА ПЛАТФОРМА": {
     "en": "NEW PLATFORM",
     "ru": "НОВАЯ ПЛАТФОРМА"

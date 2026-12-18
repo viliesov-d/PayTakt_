@@ -13,6 +13,7 @@ import {BrowserTabs} from './web/LiquidTabs'
 import {Period,DayDetails,moveFocus} from './web/Day'
 import {label as webLabel,filterLabel} from './web/labels'
 import {webRevision,webLayout,type ViewPeriod} from './web/design'
+import {calendarStatus,statusTitles} from './web/calendarStatus'
 import {PwaInstallCard} from './components/PwaInstallCard'
 import {setAndroidSystemBarContrast} from './lib/nativeSystemBars'
 import {gradientCss, readAppearance, saveAppearance, type AppearancePreferences} from './lib/uiPreferences'
@@ -355,11 +356,8 @@ function CalendarPage({ period, shifts, confirmedShifts, queuedShiftEdits, works
     ?queuedShiftEdit:null
   // Read-only label for the UI; payroll status and saved records are untouched.
   const selectedCalendarShift=instantDay?.date===selected?instantDay:activeShift
-  const selectedDayStatus=!selectedCalendarShift?'Немає зміни':
-    (selectedCalendarShift.dayType??'work')!=='work'
-      ? ({off:'Вихідний',vacation:'Відпустка',sick:'Лікарняний',unpaid:'За свій рахунок'} as Record<string,string>)[selectedCalendarShift.dayType??'off']??'Відсутність'
-      : selectedCalendarShift.status==='worked'||selectedCalendarShift.additionalShifts?.some(s=>s.status==='worked')
-        ? 'Відпрацьовано':'Заплановано'
+  const selectedStatus=calendarStatus(selectedCalendarShift??undefined)
+  const selectedDayStatus=selectedStatus?statusTitles[selectedStatus]:'Немає зміни'
   useEffect(()=>{
     const changedDate=previousSelectedDate.current!==selected
     previousSelectedDate.current=selected
@@ -712,6 +710,7 @@ function CalendarPage({ period, shifts, confirmedShifts, queuedShiftEdits, works
         <div key={monthKey} className={`cal-grid ${monthDirection===1?'month-slide-next':monthDirection===-1?'month-slide-prev':''}`} role="group" aria-label={`Календар за ${monthFormat.format(new Date(year,month,1))}`}>{weekdayLabels.map(d=><div className="cal-weekday" key={d}>{tr(d)}</div>)}{cells.map((day,i)=>{
           if(!day)return <div key={`blank-${i}`} className="cal-blank"/>
           const date=toDateKey(new Date(year,month,day)),shift=(instantDay?.date===date?instantDay:monthShifts.find(s=>s.date===date))
+          const dayStatus=webRevision>=15 ? calendarStatus(shift) : undefined
           const off=shift?.dayType && shift.dayType!=='work'
           const badges:Record<string,string>={off:'Вих.',vacation:'Відп.',sick:'Лік.',unpaid:'За свій'}
           const label=off?badges[shift.dayType!]:(shift?(shiftCount(shift)>1?`${shiftCount(shift)} зміни`:shift.start):'')
@@ -719,11 +718,23 @@ function CalendarPage({ period, shifts, confirmedShifts, queuedShiftEdits, works
           const payouts=showPayouts?(paymentsByDay.get(date)??[]):[]
           const workedDay=shift&&(shift.status==='worked'||shift.additionalShifts?.some(e=>e.status==='worked'))
           const subdued=calendarFilter==='worked'?!workedDay:calendarFilter==='overtime'?overtime===0:false
-          return <button type="button" key={date} className={`cal-day ${selected===date?'selected':''} ${date===toDateKey(today)?'today':''} ${shift?'has-shift':''} ${workedDay?'is-worked':''} ${off?'has-leave':''} ${subdued?'cal-day-muted':''} ${payouts.length?'cal-has-payout':''}`} tabIndex={webLayout && selected!==date ? -1 : undefined}
-            onKeyDown={webLayout ? moveFocus : undefined} onClick={()=>select(day)} aria-pressed={selected===date} aria-label={`${date}${label?' — '+label:''}${payouts.length?' · запланована виплата':''}`}><span className="day-number">{day}</span>{shift&&<span key={`${date}-${shift.status}-${shift.dayType??'work'}`} className={`shift-indicator ${off?'leave':shift.status==='worked'?'worked':''}`}>{label}</span>}{overtime>0&&<span key={`${date}-overtime-${overtime}`} className="calendar-overtime" aria-label={`Понаднормові: ${(overtime/60).toLocaleString('uk-UA',{maximumFractionDigits:2})} годин`} title={`Понаднормові: ${(overtime/60).toLocaleString('uk-UA',{maximumFractionDigits:2})} годин`}>+{(overtime/60).toLocaleString('uk-UA',{maximumFractionDigits:2})} год</span> }{performance.manualDailyPay&&dailyWages[date]!==undefined&&!off&&<span className="calendar-wage-marker" title={`Заробіток: ${moneyUA(dailyWages[date])}`}><Wallet size={14}/></span>}{cashPrefs.enabled&&cashRecords.some(r=>r.date===date)&&!off&&<span key={`${date}-cash`} className="calendar-cash-marker" title="Каса за день"><ReceiptText size={14}/></span>}{payouts.length>0&&<span key={`${date}-payout-${payouts.length}`} className="calendar-payout-marker"><Wallet size={12}/>{payouts.length>1?`${payouts.length} виплати`:'Виплата'}</span>}</button>
+          const statusLabel=dayStatus ? tr(statusTitles[dayStatus]) : undefined
+          return <button type="button" key={date} data-day-status={dayStatus} title={statusLabel} className={`cal-day ${selected===date?'selected':''} ${date===toDateKey(today)?'today':''} ${shift?'has-shift':''} ${workedDay?'is-worked':''} ${off?'has-leave':''} ${subdued?'cal-day-muted':''} ${payouts.length?'cal-has-payout':''}`} tabIndex={webLayout && selected!==date ? -1 : undefined}
+            onKeyDown={webLayout ? moveFocus : undefined} onClick={()=>select(day)} aria-pressed={selected===date} aria-label={`${date}${statusLabel?' · '+statusLabel:''}${label&&!(statusLabel&&off)?' — '+label:''}${payouts.length?' · запланована виплата':''}`}><span className="day-number">{day}</span>{shift&&<span key={`${date}-${shift.status}-${shift.dayType??'work'}`} className={`shift-indicator ${off?'leave':shift.status==='worked'?'worked':''}`}>{label}</span>}{overtime>0&&<span key={`${date}-overtime-${overtime}`} className="calendar-overtime" aria-label={`Понаднормові: ${(overtime/60).toLocaleString('uk-UA',{maximumFractionDigits:2})} годин`} title={`Понаднормові: ${(overtime/60).toLocaleString('uk-UA',{maximumFractionDigits:2})} годин`}>+{(overtime/60).toLocaleString('uk-UA',{maximumFractionDigits:2})} год</span> }{performance.manualDailyPay&&dailyWages[date]!==undefined&&!off&&<span className="calendar-wage-marker" title={`Заробіток: ${moneyUA(dailyWages[date])}`}><Wallet size={14}/></span>}{cashPrefs.enabled&&cashRecords.some(r=>r.date===date)&&!off&&<span key={`${date}-cash`} className="calendar-cash-marker" title="Каса за день"><ReceiptText size={14}/></span>}{payouts.length>0&&<span key={`${date}-payout-${payouts.length}`} className="calendar-payout-marker"><Wallet size={12}/>{payouts.length>1?`${payouts.length} виплати`:'Виплата'}</span>}</button>
         })}</div>
         </div>
-        <div className="cal-legend"><span><i className="legend-dot planned"/> {tr("Заплановано")}</span><span><i className="legend-dot worked"/> {tr("Відпрацьовано")}</span><span><i className="legend-dot leave"/> {tr("Вихідний / відсутність")}</span><span><i className="legend-border"/> {tr("Обрано")}</span><span><i className="legend-dot payout"/> {tr("Дата виплати")}</span></div>
+        <div className="cal-legend">
+          {webRevision>=15 ? (['planned','worked','off','vacation','sick','unpaid'] as const).map(status=>
+            status==='unpaid' && !monthShifts.some(s=>s.dayType==='unpaid') ? null :
+              <span key={status}><i className="legend-dot" data-day-status={status}/> {tr(statusTitles[status])}</span>
+          ) : <>
+            <span><i className="legend-dot planned"/> {tr("Заплановано")}</span>
+            <span><i className="legend-dot worked"/> {tr("Відпрацьовано")}</span>
+            <span><i className="legend-dot leave"/> {tr("Вихідний / відсутність")}</span>
+          </>}
+          <span><i className="legend-border"/> {tr("Обрано")}</span>
+          <span>{webRevision>=15 ? <Wallet className="legend-wallet" size={13} aria-hidden="true"/> : <i className="legend-dot payout"/>} {tr("Дата виплати")}</span>
+        </div>
         <div className="calendar-selection-bar" role="status" aria-live="polite" aria-atomic="true">
           <span className="calendar-selection-icon" aria-hidden="true"><CalendarDays size={19}/></span>
           <span className="calendar-selection-copy">

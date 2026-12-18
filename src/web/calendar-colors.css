@@ -1,0 +1,61 @@
+/* Use the same swatch for the legend and its cells in every web style. */
+.calendar-panel {
+  --selection-ring:#233952;
+}
+.calendar-panel [data-day-status=planned] {
+  --day-fill:#dcecff;--day-ink:#103f78;--day-accent:#246dc4;
+}
+.calendar-panel [data-day-status=worked] {
+  --day-fill:#cff3dd;--day-ink:#0d4c32;--day-accent:#118252;
+}
+.calendar-panel :is([data-day-status=off],[data-day-status=unpaid]) {
+  --day-fill:#e3e6eb;--day-ink:#303b4b;--day-accent:#657184;
+}
+.calendar-panel [data-day-status=vacation] {
+  --day-fill:#ebe2ff;--day-ink:#512981;--day-accent:#8051c6;
+}
+.calendar-panel [data-day-status=sick] {
+  --day-fill:#ffe0e6;--day-ink:#83203d;--day-accent:#bf3a5f;
+}
+
+:root[data-theme=dark] .calendar-panel {--selection-ring:#f2f7ff}
+:root[data-theme=dark] [data-day-status=planned] {
+  --day-fill:#123f74;--day-ink:#ebf5ff;--day-accent:#78bcff;
+}
+:root[data-theme=dark] [data-day-status=worked] {
+  --day-fill:#074e3a;--day-ink:#e1fff0;--day-accent:#57dfaa;
+}
+:root[data-theme=dark] :is([data-day-status=off],[data-day-status=unpaid]) {
+  --day-fill:#393e47;--day-ink:#f2f4f8;--day-accent:#b4bdcb;
+}
+:root[data-theme=dark] [data-day-status=vacation] {
+  --day-fill:#46296b;--day-ink:#f6edff;--day-accent:#c8a1ff;
+}
+:root[data-theme=dark] [data-day-status=sick] {
+  --day-fill:#68243c;--day-ink:#fff0f4;--day-accent:#ff9db5;
+}
+
+:root[data-web-ui] .calendar-panel .cal-day[data-day-status] {
+  background:var(--day-fill);color:var(--day-ink);
+  border-color:color-mix(in srgb,var(--day-accent) 40%,var(--day-fill));
+}
+:root[data-ui-style=oled][data-theme=dark] .cal-day[data-day-status] {
+  background:color-mix(in srgb,var(--day-fill) 76%,black);
+}
+:root[data-web-ui] .cal-day[data-day-status] .shift-indicator {
+  color:var(--day-ink);background:color-mix(in srgb,var(--day-accent) 14%,var(--day-fill));
+  border:0;
+}
+:root[data-web-ui] .cal-day[data-day-status].today .day-number {color:var(--day-ink)}
+.calendar-panel .legend-dot[data-day-status] {background:var(--day-accent)}
+.calendar-panel .legend-border {border-color:var(--selection-ring)}
+.calendar-panel .legend-wallet {color:var(--zmina-purple)}
+
+/* Selection changes the frame only. A blank date stays neutral. */
+:root[data-web-ui] .calendar-panel .cal-day.selected:not(.has-shift) {
+  background:var(--control,var(--panel));
+}
+:root[data-web-ui] [data-screen=calendar] .calendar-panel .cal-day.selected {
+  border-color:var(--selection-ring);
+  box-shadow:0 0 0 1px var(--selection-ring);
+}
