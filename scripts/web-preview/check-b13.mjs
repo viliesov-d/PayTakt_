@@ -4,6 +4,7 @@ import {createRequire} from 'node:module'
 const {chromium,webkit} = createRequire(import.meta.url)('playwright')
 const origin = 'http://127.0.0.1:3000'
 const b15 = process.argv.includes('--b15')
+const phone = b15 && process.argv.includes('--phone')
 const b14 = b15 || process.argv.includes('--b14')
 const design = b15 ? 'b15' : b14 ? 'b14' : 'b13'
 const browser = process.env.WEBKIT_PATH
@@ -55,12 +56,13 @@ async function check(width,height,colorScheme) {
     errors.push('external request')
     return route.abort()
   })
-  await page.goto(origin+'/?design='+design)
+  await page.goto(origin+'/?design='+design+(phone ? '&lens=canvas' : ''))
   await page.locator('html[data-review='+design+'][data-ui-style=glass] .calendar-month-highlights').waitFor()
   const nav = page.locator('.b13-dock')
   const buttons = nav.getByRole('button')
   const button = i=>buttons.nth(i)
   const lens = nav.locator('.b13-lens')
+  if (phone) await page.addStyleTag({content:'.b13-image,.b14-reflection{filter:none!important}'})
   const center = async el=>{
     const r = await el.boundingBox()
     return {x:r.x+r.width/2,y:r.y+r.height/2}
@@ -122,8 +124,29 @@ async function check(width,height,colorScheme) {
       return Math.abs(b.x+b.width/2-x)<2
     },index)
     if (index===.5) {
-      assert.notEqual(await nav.locator('.b13-image').evaluate(e=>getComputedStyle(e).filter),'none')
       assert.notEqual(await nav.locator('.b13-plain').evaluate(e=>getComputedStyle(e).clipPath),'none')
+      if (phone) {
+        const projection = lens.locator('.b15-projection')
+        assert.ok(await projection.isVisible())
+        const result = await projection.evaluate(canvas=>{
+          const {width:w,height:h} = canvas
+          const {data} = canvas.getContext('2d').getImageData(0,0,w,h)
+          let warm = 0, green = 0
+          for (let i=0;i<data.length;i+=4) {
+            if (data[i+3]<90) continue
+            if (data[i]-data[i+2]>45) warm++
+            if (data[i+1]-data[i]>45 && data[i+1]-data[i+2]>20) green++
+          }
+          const solid = y=>data[4*(w*y+Math.floor(w/2))+3]>120
+          return warm>20 && green>20 && !solid(18) && solid(30) && !solid(h-19) && solid(h-31)
+        })
+        assert.ok(result,'missing rail bend or dispersion without SVG filters')
+        await page.mouse.up()
+        await context.close()
+        assert.deepEqual(errors,[])
+        return
+      }
+      assert.notEqual(await nav.locator('.b13-image').evaluate(e=>getComputedStyle(e).filter),'none')
       if (b15) await checkSpectrum(lens,colorScheme==='dark')
       if (b14) {
         const reflected = nav.locator('.b14-reflection')

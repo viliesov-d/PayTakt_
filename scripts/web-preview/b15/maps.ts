@@ -3,6 +3,7 @@
 // are CSS pixels. These profiles are independent of device pixel density.
 export const dispersion = [3.1,5.6,8.1] as const
 export const railShift = 6
+export const density = 3
 
 function profile(depth:number) {
   const t = Math.min(1,Math.max(0,(depth-3)/13))
@@ -14,18 +15,13 @@ function profile(depth:number) {
   }
 }
 
-export function prismMaps(width:number,height:number) {
-  const canvas = document.createElement('canvas')
-  canvas.width = width*3
-  canvas.height = height*3
-  const ctx = canvas.getContext('2d')
-  if (!ctx) return null
-  const ink = ctx.createImageData(canvas.width,canvas.height)
-  const rail = ctx.createImageData(canvas.width,canvas.height)
+export function prismFields(width:number,height:number) {
+  const ink = new ImageData(width*density,height*density)
+  const rail = new ImageData(ink.width,ink.height)
   const r = height/2
   for (let i=0;i<ink.data.length;i+=4) {
-    const x = (i/4%canvas.width+.5)/3
-    const y = (Math.floor(i/4/canvas.width)+.5)/3
+    const x = (i/4%ink.width+.5)/density
+    const y = (Math.floor(i/4/ink.width)+.5)/density
     const dx = x-Math.max(r,Math.min(width-r,x))
     const dy = y-r
     const distance = Math.hypot(dx,dy)
@@ -45,6 +41,16 @@ export function prismMaps(width:number,height:number) {
     rail.data[i+1] = 128+dy*b
     rail.data[i+3] = 255
   }
+  return {ink,rail}
+}
+
+export function prismMaps(width:number,height:number) {
+  const {ink,rail} = prismFields(width,height)
+  const canvas = document.createElement('canvas')
+  canvas.width = ink.width
+  canvas.height = ink.height
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return null
   const image = (data:ImageData)=>{
     ctx.putImageData(data,0,0)
     return canvas.toDataURL()

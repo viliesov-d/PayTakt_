@@ -7,11 +7,13 @@ import {MobileTabs} from '../b12/Navigation'
 import {dockMotion} from './motion'
 import {LensFilters,lensVectors} from '../b14/Lens'
 import {Prism} from '../b15/Prism'
+import {needsPhoneLens} from '../b15/phone'
 
 type Props<T extends string> = ComponentProps<typeof MobileTabs<T>>
 type Gesture = {id:number, start:number, index:number, dragging:boolean, first:number, last:number, tracking?:AbortController}
 const b15 = document.documentElement.dataset.review==='b15'
 const b14 = b15 || document.documentElement.dataset.review==='b14'
+const phone = b15 && needsPhoneLens()
 
 export function ReviewTabs<T extends string>(props:Props<T>) {
   return props.appearanceStyle==='glass' ? <LiquidTabs {...props}/> : <MobileTabs {...props}/>
@@ -165,6 +167,7 @@ function LiquidTabs<T extends string>({items,activeId,dockTransparency,dockBlur,
         {b15 ? <Prism name={filterId}/> : <Refraction name={filterId}/>}
         <span className="b13-crystal"/>
         {b14 && <span className="b14-reflection"><span className="b14-rail"/></span>}
+        {phone && <canvas className="b15-projection"/>}
         <span className="b13-image">{ink}</span>
       </span>
     </span>

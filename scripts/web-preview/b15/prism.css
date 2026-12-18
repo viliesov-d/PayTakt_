@@ -39,3 +39,10 @@
 @media(prefers-reduced-transparency:reduce) {
   :root[data-review=b15][data-theme=dark] .b13-lens[data-crossing] .b13-image {filter:none}
 }
+
+/* Retain the live DOM and its rebound at rest. Swap only the two layers
+   otherwise displaced by SVG, and only after a complete frame exists. */
+.b15-projection {display:none;position:absolute;inset:0;width:100%;height:100%;border-radius:inherit;pointer-events:none}
+.b13-lens[data-projected] .b15-projection {display:block;filter:blur(.44px)}
+.b13-lens[data-projected] .b14-reflection,
+.b13-lens[data-projected][data-crossing] .b13-image {visibility:hidden}

@@ -1,3 +1,5 @@
+import {phoneLens} from '../b15/phone'
+
 // Values are in tab intervals, so changing orientation preserves the target.
 type Spring = {position:number, velocity:number}
 function advance(s:Spring, goal:number, frequency:number, damping:number, dt:number) {
@@ -22,6 +24,8 @@ export function dockMotion(nav:HTMLElement, count:number, initial:number) {
   const lens = nav.querySelector<HTMLElement>('.b13-lens')!
   const ink = lens.querySelector<HTMLElement>('.b13-ink')!
   const rail = lens.querySelector<HTMLElement>('.b14-rail')
+  const canvas = lens.querySelector<HTMLCanvasElement>('.b15-projection')
+  const project = canvas && phoneLens(canvas,nav)
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   const slide = {position:Math.max(0,initial),velocity:0}
   const lift = {position:0,velocity:0}
@@ -45,13 +49,15 @@ export function dockMotion(nav:HTMLElement, count:number, initial:number) {
     lens.style.setProperty('--glint', (48+speed*36+(x/width-.5)*38)+'%')
     // Undo lens travel on its contents. Each glyph stays above its own button.
     ink.style.transform = `scale(${1/sx},${1/sy}) translate3d(${-l}px,${-t}px,0)`
+    const crossing = up>.15 && Math.abs(slide.position-Math.round(slide.position))>.045
     if (rail) {
       // Keep the copied panel locked to the real track. Reduce magnification
       // where the edge crosses a label so the two halves meet more closely.
       rail.style.transform = ink.style.transform
-      const crossing = Math.sin(slide.position*Math.PI)**2
-      lens.style.setProperty('--zoom',String(1+up*(.155-.117*crossing)))
+      const zoom = 1+up*(.155-.117*Math.sin(slide.position*Math.PI)**2)
+      lens.style.setProperty('--zoom',String(zoom))
       lens.toggleAttribute('data-raised',up>.1)
+      if (project) lens.toggleAttribute('data-projected',project(width,height,lensWidth,l,t,sx,sy,zoom,up,crossing))
     }
     // A complementary hole keeps the black ink out of the magnified blue copy.
     // These two arcs follow the rounded ends even when the lens stretches.
@@ -60,7 +66,7 @@ export function dockMotion(nav:HTMLElement, count:number, initial:number) {
     const outline = `M${left} ${t} H${right} A${rx} ${ry} 0 0 1 ${right} ${t+h} H${left} A${rx} ${ry} 0 0 1 ${left} ${t} Z`
     plain.style.clipPath = target<0 ? 'none' : `path(evenodd, "M-40 -40 H${width+40} V${height+40} H-40 Z ${outline}")`
     lens.hidden = target<0
-    lens.toggleAttribute('data-crossing',up>.15 && Math.abs(slide.position-Math.round(slide.position))>.045)
+    lens.toggleAttribute('data-crossing',crossing)
   }
 
   function tick(now:number) {
@@ -84,7 +90,9 @@ export function dockMotion(nav:HTMLElement, count:number, initial:number) {
       frame = 0
       holdUntil = 0
       slide.position = Math.max(0,target)
-      lift.position = slide.velocity = lift.velocity = 0
+      slide.velocity = lift.velocity = 0
+      // Direct finger tracking needs no animated lift or settling spring.
+      lift.position = project && pressed && dragging ? 1 : 0
       draw()
     } else if (!frame) {
       lastTime = performance.now()
