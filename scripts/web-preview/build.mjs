@@ -20,9 +20,7 @@ await build({
     enforce: 'pre',
     async load(id) {
       if (id.endsWith('/src/web/design.ts')) {
-        // B1.6 only changes the mobile calendar on top of the B1.5 web theme.
-        return `const reviewId = document.documentElement.dataset.review
-          export const webRevision = reviewId==='b16' ? 15 : Number(reviewId?.slice(1)) || 0
+        return `export const webRevision = Number(document.documentElement.dataset.review?.slice(1)) || 0
           export const webLayout = webRevision>=11`
       }
       if (id.endsWith('/src/lib/firebase.ts')) {

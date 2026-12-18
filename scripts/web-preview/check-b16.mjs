@@ -15,6 +15,7 @@ async function check(mobile) {
   await page.route('**/*',r=>new URL(r.request().url()).origin===origin ? r.continue() : r.abort())
   await page.goto(origin+'/?design=b16')
   await page.locator('.calendar-month-highlights').waitFor()
+  assert.equal(await page.locator('html').getAttribute('data-web-ui'),'16')
   assert.equal(await page.locator('.calendar-editor-jump').isVisible(),false)
   assert.equal(await page.locator('.study-side').isVisible(),!mobile)
   const date = page.locator('.cal-day').nth(15)
