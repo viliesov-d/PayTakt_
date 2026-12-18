@@ -120,7 +120,7 @@ export function SettingsHome({language,appearance,theme,workspaceName,workspaces
   onOpen:(section:SettingsSection)=>void;onGoRules:()=>void
 }){
   const t=translations[language]
-  const styleLabel=appearance.style==='glass'?t.glass:appearance.style==='soft'?t.soft:t.classic
+  const styleLabel=appearance.style==='oled'?'OLED':appearance.style==='glass'?t.glass:appearance.style==='soft'?t.soft:t.classic
   const themeLabel=theme==='light'?t.light:theme==='dark'?t.dark:t.system
   return <div className="pt-settings-home">
     <header className="pt-settings-hero">

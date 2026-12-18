@@ -1,0 +1,332 @@
+/* Keep A1's theme tokens,
+   calendar markup, navigation gestures and appearance controls. */
+:root {
+  --review-pad:28px;
+  --review-gap:24px;
+  --review-ease:cubic-bezier(.19,.78,.22,1);
+  --review-ink:var(--zmina-deep);
+  --review-glow:var(--zmina-lime);
+}
+:root[data-ui-style=glass] {--review-ink:#213e57;--review-glow:#b0f4ce}
+:root[data-ui-style=soft] {--review-ink:#293f35;--review-glow:#d3eca4}
+:root[data-ui-style=oled][data-theme] {
+  --page:#f6f6f6;--panel:#fff;--panel-soft:#f1f1f1;--input:#fafafa;--border:#d7d7d7;
+  --text:#090909;--muted:#585858;--muted-deep:#353535;--mint:#27620a;--mint-soft:#ebfbd9;
+  --zmina-deep:#000;--zmina-lime:#c3ff65;--shadow:none;--sidebar:var(--panel);
+}
+:root[data-ui-style=oled][data-theme=dark] {
+  --page:#000;--panel:#080808;--panel-soft:#121212;--input:#101010;--border:#303030;
+  --text:#fafafa;--muted:#ababab;--muted-deep:#d0d0d0;--mint:#c3ff65;--mint-soft:#1a2910;
+  --zmina-purple:#c2adff;--accent-contrast:#000;
+}
+:root[data-ui-style=oled][data-theme=dark] .cal-day {background:#030303}
+:root[data-ui-style=oled][data-theme=dark] .cal-day.has-shift {background:#131e0e;border-color:#39512a}
+:root[data-ui-style=oled][data-theme=dark] .cal-day.selected {background:#203512;border-color:var(--mint)}
+:root[data-ui-style=oled][data-theme=dark] .cal-day .shift-indicator {background:#293d1a;color:#dbffad}
+:root[data-ui-style=oled][data-theme=dark] .brand-mark {border:1px solid var(--border)}
+:root[data-ui-style=oled][data-theme=dark][data-ui-gradient=off] .btn.btn-primary {background:var(--mint);color:#000;box-shadow:none}
+:root[data-ui-style=oled][data-theme=dark] .zmina-primary-nav button.active {background:#191c14;color:var(--mint)}
+:root[data-ui-style=oled] .study-night {border-bottom:1px solid var(--border)}
+:root[data-ui-style=oled] .appearance-style-card.selected {box-shadow:none}
+:root[data-ui-style=oled] .app-shell .paytakt-mobile-tabs.pt-slider-nav.pt-web-slider {
+  background:var(--panel)!important;border:1px solid var(--border)}
+:root[data-ui-style=oled] .app-shell .pt-slider-nav.pt-web-slider>.pt-nav-thumb {
+  background:var(--mint-soft)!important;box-shadow:inset 0 0 0 1px var(--border)!important}
+:root[data-ui-style=oled] .app-shell .pt-web-slider>.pt-nav-thumb::after {content:none!important}
+:root[data-ui-style=oled] .app-shell .pt-web-slider>button.active {color:var(--mint)}
+:root[data-ui-style=soft] .cal-day.has-shift:not(.has-leave) {background:var(--mint-soft);border-color:var(--border)}
+:root[data-ui-style=soft] .calendar-panel .cal-day.selected {background:color-mix(in srgb,var(--mint) 20%,var(--panel));border-color:var(--mint)}
+:root[data-ui-style=soft] .calendar-panel .shift-indicator {background:var(--panel);color:var(--mint)}
+:root[data-ui-style=glass] .cal-day:not(.has-shift,.selected) {background:color-mix(in srgb,var(--panel) 55%,transparent)}
+:root[data-ui-style=glass] .app-shell .study-sheet>.panel {border-radius:0;border:0}
+:root[data-ui-style=soft] .app-shell .study-sheet>.panel {border-radius:0}
+.appearance-styles:has(.is-oled) {grid-template-columns:repeat(4,minmax(0,1fr))}
+.appearance-style-card.is-oled .appearance-style-visual {background:#000}
+.is-oled .appearance-faux-content i {background:#121212;border:1px solid #343434}
+.is-oled .appearance-faux-header,.is-oled .appearance-faux-dock i:first-child {background:#c3ff65}
+.is-oled .appearance-faux-dock i {background:#5f5f5f}
+
+[data-screen=calendar],[data-screen=statistics] {font-variant-numeric:tabular-nums}
+[data-screen=calendar] .main-content,[data-screen=statistics] .main-content {
+  width:min(calc(100% - 88px),1224px);padding:12px 0 0;
+}
+:is([data-screen=calendar],[data-screen=statistics]) .demo-banner {
+  margin:0 0 14px;padding:0;border:none;background:transparent;color:var(--muted-deep);font-size:12px;
+}
+:is([data-screen=calendar],[data-screen=statistics]) .demo-banner strong {color:var(--text)}
+@media(min-width:1120px) {
+  :is([data-screen=calendar],[data-screen=statistics]) .zmina-site-header {
+    display:flex;align-items:center;gap:24px;min-height:76px;border-bottom:1px solid var(--border);
+    width:min(calc(100% - 88px),1224px);padding:0;
+  }
+  :is([data-screen=calendar],[data-screen=statistics]) .zmina-header-main {display:contents}
+  :is([data-screen=calendar],[data-screen=statistics]) .zmina-brand-home {order:-2}
+  :root :is([data-screen=calendar],[data-screen=statistics]) .zmina-primary-nav {order:-1;margin:0;border:0;max-width:none}
+  [data-screen=statistics] .zmina-header-tools .zmina-calendar-return {display:none}
+}
+[data-screen=calendar] .calendar-layout-options {display:grid;grid-template-columns:1fr auto;align-items:center;gap:14px;margin:0 0 20px}
+[data-screen=calendar] .calendar-layout-launch {align-self:center;width:auto;min-height:44px}
+[data-screen=calendar] .calendar-layout-editor {grid-column:1/-1}
+.study-period {display:flex;align-items:center;gap:28px;min-width:0}
+.study-period h1 {margin:0;font-size:clamp(28px,2.6vw,36px);line-height:1.2;letter-spacing:-.045em;font-weight:760}
+.study-period h1::first-letter {text-transform:uppercase}
+.study-period h1 span {font-weight:440;color:var(--muted-deep)}
+.study-period .cal-arrows button {min-width:42px;min-height:42px}
+.study-period .cal-arrows .cal-today {font-size:13px;padding-inline:13px}
+[data-screen=calendar] .calendar-panel .calendar-toolbar {display:none}
+[data-screen=calendar] .calendar-custom-layout:not(.day-top) {display:grid;grid-template-columns:minmax(0,2.1fr) minmax(340px,1fr);gap:var(--review-gap)}
+[data-screen=calendar] .calendar-primary-stack {gap:14px}
+[data-screen=calendar] .calendar-panel {padding:16px 18px 18px}
+[data-screen=calendar] .calendar-view-options {margin:0 0 10px;gap:8px}
+[data-screen=calendar] .calendar-view-options button {min-height:38px;font-size:13px;padding:7px 13px}
+[data-screen=calendar] .calendar-payout-switch {width:auto;margin-left:auto;font-size:13px;min-height:38px}
+[data-screen=calendar] .calendar-payout-switch svg {display:none}
+[data-screen=calendar] .cal-grid {gap:6px}
+[data-screen=calendar] .cal-weekday {font-size:13px;padding-block:7px}
+[data-screen=calendar] .cal-day {
+  min-height:clamp(76px,9.1vh,96px);padding:8px;gap:3px;
+  line-height:1.15;justify-content:flex-start;align-items:flex-start;min-width:0;
+}
+[data-screen=calendar] .cal-day .day-number {font-size:15px;font-weight:700}
+[data-screen=calendar] .cal-day.today .day-number {text-decoration:underline;text-underline-offset:3px}
+:root[data-theme=dark] .cal-day.today .day-number {color:var(--mint)}
+[data-screen=calendar] .cal-day .shift-indicator {font-size:11px;margin-top:auto}
+[data-screen=calendar] .cal-day .calendar-wage-marker,
+[data-screen=calendar] .cal-day .calendar-cash-marker {position:absolute;top:8px;right:7px;font-size:0;gap:0}
+[data-screen=calendar] .calendar-wage-marker:has(~.calendar-cash-marker) {right:26px}
+[data-screen=calendar] .calendar-payout-marker {margin-top:auto}
+[data-screen=calendar] .cal-day .calendar-overtime {font-size:10px}
+[data-screen=calendar] .cal-legend {margin-top:15px;font-size:12px;row-gap:8px}
+[data-screen=calendar] .calendar-month-highlights {
+  display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:17px 22px;border:1px solid var(--border);
+  background:var(--panel);border-radius:18px;box-shadow:var(--shadow);
+}
+[data-screen=calendar] .calendar-month-highlights>div {
+  margin:0;border:0;box-shadow:none;background:none;padding:0;flex:1;min-width:0;display:grid;gap:6px;
+}
+[data-screen=calendar] .calendar-month-highlights>div span {font-size:13px;color:var(--muted-deep);overflow-wrap:anywhere}
+[data-screen=calendar] .calendar-month-highlights>div strong {font-size:20px;letter-spacing:-.03em;overflow-wrap:anywhere}
+[data-screen=calendar] .calendar-month-highlights .calendar-stats-action {
+  width:44px;height:44px;min-height:44px;flex:none;display:grid;place-items:center;font-size:0;line-height:0;gap:0;
+  padding:0;border-radius:50%;background:var(--mint-soft);color:var(--mint)
+}
+.calendar-stats-action svg:first-child {display:none}
+.calendar-stats-action svg:last-child {width:21px;height:21px;grid-area:1/1}
+@media(min-width:900px) {
+  [data-screen=calendar] .calendar-custom-layout:not(.day-top)>.calendar-primary-stack {order:0}
+  [data-screen=calendar] .calendar-custom-layout:not(.day-top)>.calendar-day-slot {order:1}
+  [data-screen=calendar] .calendar-custom-layout:not(:has(.calendar-day-slot)) {grid-template-columns:1fr}
+  .calendar-custom-layout:has(.calendar-day-slot) .calendar-selection-bar {display:none}
+}
+[data-screen=calendar] .study-day,[data-screen=statistics] .study-finance .panel {
+  margin:0;min-width:0;overflow:hidden;padding:0;
+}
+.study-night {padding:var(--review-pad);display:flex;align-items:center;justify-content:space-between;
+  gap:8px;background:var(--review-ink);color:#fff;min-height:168px}
+.study-night p {font-size:15px;margin:0;color:#d0dbe9}
+.study-night p::first-letter {text-transform:uppercase}
+.study-night h2 {font-size:clamp(24px,2.1vw,30px);color:#fff;margin:5px 0 22px;letter-spacing:-.04em;line-height:1.12}
+.study-night span {font-weight:650;color:var(--review-glow);font-size:14px;display:flex;align-items:center;gap:7px}
+.study-night .dial {--lime:var(--review-glow);position:relative;display:grid;place-items:center;flex:0 0 36%;max-width:128px}
+.dial svg {width:100%;height:auto}
+.dial strong {position:absolute;font-size:clamp(15px,1.32vw,18px);color:#fff;letter-spacing:-.04em}
+.study-body,[data-screen=statistics] .study-finance .study-body {padding:var(--review-pad)}
+.study-day .study-body {padding-bottom:14px}
+.study-body h3 {font-size:14px;font-weight:600;color:var(--muted-deep);margin:0 0 16px}
+.study-row {display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:16px 0;font-size:16px;line-height:1.3}
+.study-row strong {font-weight:680;text-align:right;overflow-wrap:anywhere}
+.study-row small {display:block;font-size:13px;margin-top:4px;color:var(--muted-deep)}
+.study-time {padding-left:12px;border-left:3px solid var(--mint)}
+.study-time.extra {border-color:#e5a04d}
+.study-pay {border-top:1px solid var(--border);padding-top:22px;margin:24px 0}
+.study-total {border-top:1px solid var(--border);padding-top:17px;align-items:center;font-weight:650}
+.study-total strong {font-size:clamp(21px,1.9vw,26px);letter-spacing:-.04em}
+.study-body .btn {min-height:50px;margin-top:8px;font-size:15px}
+.study-link.link-button {display:flex;justify-content:center;align-items:center;gap:6px;min-height:44px;margin:8px auto 0;font-size:14px}
+.study-hint {font-size:14px;color:var(--muted-deep);margin:14px 0;line-height:1.55}
+.study-modal {width:min(480px,calc(100% - 32px));max-width:none;max-height:90dvh;padding:0;overscroll-behavior:contain;
+  color:var(--text);background:var(--panel);border:1px solid var(--border);border-radius:22px}
+.study-modal::backdrop {background:rgba(6,15,32,.52);backdrop-filter:blur(5px)}
+body:has(.study-modal[open]) {overflow:hidden}
+.study-sheet {position:relative;min-width:0}
+.study-modal .study-sheet>.panel {border:none;border-radius:0;box-shadow:none;margin:0}
+[data-screen=calendar] .study-modal .study-sheet>.study-day {padding:0}
+.study-sheet .day-editor-v2 {padding:20px}
+.study-sheet .day-editor-header {padding-right:42px}
+.study-sheet .editor-icon {display:none}
+.study-close {display:grid;place-items:center;position:absolute;z-index:2;right:6px;top:6px;color:var(--text);
+  width:44px;height:44px;border:0;border-radius:50%;background:transparent}
+.study-close:hover {background:color-mix(in srgb,currentColor 9%,transparent)}
+.study-sheet:has(.study-day) .study-close {color:#fff}
+.study-sheet .study-night {padding-top:38px}
+.study-sheet .day-advanced[open] .editor-form {padding-bottom:12px}
+.study-finance {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--review-gap);align-items:start}
+.study-finance>div {display:grid;gap:var(--review-gap);min-width:0}
+.study-gross {display:block}
+.study-gross h2 {font-size:18px;margin:0 0 12px;font-weight:600}
+.study-gross strong {display:block;color:var(--review-glow);font-size:clamp(36px,4vw,60px);letter-spacing:-.05em;margin:10px 0;overflow-wrap:anywhere}
+.study-body h2 {font-size:20px;letter-spacing:-.035em;margin:0 0 24px}
+.study-payout {align-items:center;padding-bottom:16px;border-bottom:1px solid var(--border)}
+.study-payout strong {font-size:19px}
+.study-week {display:grid;align-items:center;grid-template-columns:54px 1fr 84px;gap:10px;margin:16px 0}
+.study-week div,.study-week i {display:block;height:9px;border-radius:3px;background:var(--panel-soft)}
+.study-week i {background:var(--mint);transform-origin:left center}
+.study-week strong {text-align:right}
+.study-details {margin:24px 0}
+.study-details>summary {display:flex;align-items:center;justify-content:space-between;cursor:pointer;gap:12px;
+  background:var(--panel);border:1px solid var(--border);border-radius:14px;font-size:16px;font-weight:650;padding:18px}
+.study-details[open]>summary {margin-bottom:16px}
+.study-details[open]>summary svg {transform:rotate(180deg)}
+[data-screen=statistics] .study-period {margin-bottom:20px;min-height:44px}
+
+@media(max-width:1140px) {
+  :root {--review-pad:20px;--review-gap:18px}
+  :is([data-screen=calendar],[data-screen=statistics]) .main-content {width:calc(100% - 48px)}
+  [data-screen=calendar] .calendar-custom-layout:not(.day-top) {grid-template-columns:minmax(0,1fr) 324px}
+  [data-screen=calendar] .calendar-view-options {gap:5px}
+  [data-screen=calendar] .calendar-view-options button {font-size:12px;padding-inline:9px}
+  [data-screen=calendar] .calendar-panel {padding:12px}
+  [data-screen=calendar] .cal-day {padding:6px}
+  [data-screen=calendar] .calendar-month-highlights {padding:16px 12px}
+  [data-screen=calendar] .calendar-month-highlights>div strong {font-size:17px}
+}
+@media(max-width:899px) {
+  :is([data-screen=calendar],[data-screen=statistics]) .main-content {width:min(740px,calc(100% - 28px));padding:4px 0 0}
+  [data-screen=calendar] .calendar-custom-layout:not(.day-top),[data-screen=calendar] .calendar-custom-layout.day-top {display:block}
+  [data-screen=calendar] .calendar-primary-stack {width:100%;gap:12px}
+  .study-side {display:none}
+  .study-period {justify-content:space-between;gap:6px}
+  .study-period h1 {font-size:clamp(20px,6.25vw,28px)}
+  .study-period .cal-arrows {gap:3px;flex:none}
+  .study-period .cal-arrows button {min-width:39px;height:42px}
+  .study-period .cal-arrows .cal-today {font-size:12px;padding-inline:8px}
+  .study-finance {grid-template-columns:minmax(0,1fr)}
+  .study-modal {width:min(100%,480px);max-height:92dvh;padding-bottom:env(safe-area-inset-bottom)}
+  .study-sheet .editor-form :is(input,textarea,select),.study-sheet .day-money-entry input {font-size:16px}
+  .study-sheet .study-day {border-radius:0}
+  [data-screen=calendar] .calendar-layout-options {gap:8px;margin-bottom:12px}
+  [data-screen=calendar] .calendar-layout-options .calendar-layout-launch {width:44px;align-items:center;justify-content:center;
+    padding:0;font-size:0;gap:0}
+  [data-screen=calendar] .calendar-layout-launch svg:last-child {display:none}
+  [data-screen=calendar] .calendar-layout-launch span {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .appearance-styles:has(.is-oled) {grid-template-columns:repeat(2,minmax(0,1fr))}
+  :is([data-screen=calendar],[data-screen=statistics]) .main-footer {margin-top:112px}
+}
+@media(max-width:620px) {
+  :is([data-screen=calendar],[data-screen=statistics]) .zmina-header-main {flex-wrap:nowrap;min-height:60px;gap:8px;padding:10px 0 4px}
+  :is([data-screen=calendar],[data-screen=statistics]) .zmina-workspace-switcher {order:0;width:auto;margin:0 0 0 auto}
+  :is([data-screen=calendar],[data-screen=statistics]) .zmina-workspace-switcher .workspace-picker {padding:4px;gap:3px}
+  :is([data-screen=calendar],[data-screen=statistics]) .zmina-workspace-switcher .workspace-name {max-width:115px}
+  :is([data-screen=calendar],[data-screen=statistics]) .zmina-workspace-switcher .workspace-name small {display:none}
+  :is([data-screen=calendar],[data-screen=statistics]) .zmina-workspace-switcher .workspace-popover {left:auto;right:-46px;min-width:min(255px,77vw)}
+  [data-screen=statistics] .zmina-header-tools .zmina-calendar-return {display:none}
+  :is([data-screen=calendar],[data-screen=statistics]) .demo-banner {font-size:11px;margin:0 0 8px;line-height:1.4}
+  [data-screen=statistics] .study-period {margin-bottom:12px}
+  .study-modal {width:100%;margin:auto 0 0;border-radius:22px 22px 0 0}
+  [data-screen=calendar] .calendar-panel {padding:10px}
+  [data-screen=calendar] .calendar-view-options {gap:3px;justify-content:space-between;margin-bottom:4px}
+  [data-screen=calendar] .calendar-view-options button {padding:7px 8px;font-size:clamp(11px,2.92vw,13px);min-height:38px}
+  [data-screen=calendar] .calendar-payout-switch {position:relative;min-height:38px;min-width:38px;justify-content:center;
+    font-size:0;gap:0;margin:0;border-radius:12px;color:var(--muted-deep);background:var(--panel-soft)}
+  [data-screen=calendar] .calendar-payout-switch:has(input:checked) {color:var(--mint);background:var(--mint-soft)}
+  [data-screen=calendar] .calendar-payout-switch:focus-within {outline:2px solid var(--mint);outline-offset:2px}
+  [data-screen=calendar] .calendar-payout-switch svg {display:block}
+  [data-screen=calendar] .calendar-payout-switch input {position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer}
+  [data-screen=calendar] .cal-grid {gap:4px}
+  [data-screen=calendar] .cal-weekday {padding:6px 0;font-size:12px}
+  [data-screen=calendar] .cal-day {padding:4px 2px;min-height:clamp(56px,7.1dvh,66px);gap:2px;align-items:center;
+    justify-content:flex-start;border-radius:8px}
+  [data-screen=calendar] .cal-day .day-number {font-size:14px;line-height:1.2;align-self:flex-start;padding-left:1px}
+  [data-screen=calendar] .cal-day :is(.shift-indicator,.calendar-overtime) {
+    margin:0;font-size:10px;line-height:1.18;max-width:100%;padding:2px 3px;letter-spacing:-.02em;overflow-wrap:anywhere}
+  [data-screen=calendar] .cal-day .calendar-wage-marker,
+  [data-screen=calendar] .cal-day .calendar-cash-marker {top:5px;right:3px}
+  [data-screen=calendar] .calendar-wage-marker:has(~.calendar-cash-marker) {right:3px;top:20px;position:static}
+  [data-screen=calendar] .cal-day :is(.calendar-wage-marker,.calendar-cash-marker) svg {width:12px;height:12px}
+  [data-screen=calendar] .cal-day .calendar-payout-marker {margin:0}
+  [data-screen=calendar] .cal-legend {row-gap:5px;column-gap:11px;margin-top:10px;font-size:11px}
+  [data-screen=calendar] .calendar-selection-bar {margin-top:10px;padding-top:10px}
+  [data-screen=calendar] .calendar-month-highlights {gap:6px;padding:13px 10px}
+  [data-screen=calendar] .calendar-month-highlights>div span {font-size:clamp(10px,2.85vw,12px)}
+  [data-screen=calendar] .calendar-month-highlights>div strong {font-size:clamp(14px,3.85vw,17px)}
+  [data-screen=calendar] .calendar-month-highlights .calendar-stats-action {width:34px;border:0;background:transparent}
+  .study-body h2 {font-size:19px}
+  .study-row {font-size:15px}
+  .study-payout strong {font-size:17px}
+  .study-gross {min-height:150px}
+  .study-gross strong {font-size:clamp(32px,9vw,44px)}
+}
+@media(max-width:700px),(min-width:900px) and (max-width:1040px) {
+  [data-screen=calendar] .cal-day .calendar-payout-marker {font-size:0;line-height:1;padding:0 4px;gap:0}
+  [data-screen=calendar] .cal-day .calendar-payout-marker svg {display:block;width:13px;height:13px}
+}
+@media(max-width:470px) {
+  :is([data-screen=calendar],[data-screen=statistics]) .zmina-workspace-switcher .workspace-name {display:none}
+}
+@media(max-width:374px) {
+  :root {--review-pad:16px}
+  :is([data-screen=calendar],[data-screen=statistics]) .main-content {width:calc(100% - 20px)}
+  .study-period h1 {font-size:19px}
+  .study-period .cal-arrows button {min-width:32px;height:40px;min-height:40px}
+  .study-period .cal-arrows .cal-today {padding:0 4px;font-size:11px}
+  [data-screen=calendar] .calendar-layout-options {gap:4px}
+  [data-screen=calendar] .calendar-layout-options .calendar-layout-launch {width:36px;min-height:40px}
+  [data-screen=calendar] .calendar-panel {padding:7px}
+  [data-screen=calendar] .calendar-view-options button {padding:6px 4px;font-size:10.5px}
+  [data-screen=calendar] .calendar-payout-switch {min-width:32px}
+  [data-screen=calendar] .cal-day .day-number {font-size:13px}
+  [data-screen=calendar] .cal-day .calendar-wage-marker svg {width:10px;height:10px}
+  [data-screen=calendar] .cal-day .shift-indicator,[data-screen=calendar] .cal-day .calendar-overtime {font-size:9px;padding:1px}
+  [data-screen=calendar] .calendar-month-highlights {gap:4px;padding-inline:7px}
+  [data-screen=calendar] .calendar-month-highlights>div:first-child {flex:1.08}
+  [data-screen=calendar] .calendar-month-highlights>div strong {font-size:14px}
+}
+
+
+/* Actions settle first. Month, day and chart motion runs once per React key,
+   independently of input changes and Firestore updates. */
+@media(prefers-reduced-motion:no-preference) {
+  :root {--motion-ease:var(--review-ease)}
+  body,.study-night,.study-body,.calendar-month-highlights,.appearance-style-card,.pt-settings-row,.pt-settings-quick {
+    transition:background-color .28s var(--review-ease),color .22s ease,border-color .25s ease,box-shadow .25s ease,transform .2s var(--review-ease)}
+  .app-shell .page-motion {animation:pt-in .34s var(--review-ease)}
+  .study-period h1,.study-side,.study-finance,.calendar-layout-editor,.pt-settings-home,.study-details[open]>:not(summary) {
+    animation:pt-in .36s var(--review-ease)}
+  .study-day .study-body,.study-finance>div .panel,.study-payout {animation:pt-in .38s 45ms var(--review-ease) backwards}
+  .study-finance>div .panel+.panel,.study-payout+.study-payout {animation-delay:95ms}
+  .study-modal[open] {animation:pt-sheet .34s var(--review-ease)}
+  .study-modal .day-editor-v2 {animation:pt-in .27s var(--review-ease)}
+  .study-modal[open]::backdrop {animation:pt-shade .26s ease-out}
+  .study-modal[data-closing]::backdrop {animation:pt-shade .15s ease-in reverse forwards}
+  .study-night .dial circle[pathLength] {animation:pt-draw .64s 65ms var(--review-ease) backwards}
+  .dial strong,.study-total strong,.study-gross strong {animation:pt-in .42s 75ms var(--review-ease) backwards}
+  .study-week i {animation:pt-bar .54s var(--review-ease) backwards}
+  .calendar-grid-viewport .cal-grid:is(.month-slide-next,.month-slide-prev) {animation-duration:.38s;animation-timing-function:var(--review-ease)}
+  .calendar-grid-viewport .cal-grid:is(.month-slide-next,.month-slide-prev) .cal-day:not(.selected) {
+    animation-name:pt-cell;animation-duration:.29s;animation-timing-function:var(--review-ease)}
+  .calendar-grid-viewport .cal-grid .cal-day.selected {animation:pt-selected .32s var(--review-ease)}
+  .cal-day.selected::after {content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+    box-shadow:inset 0 0 0 2px var(--mint);opacity:0;animation:pt-ring .48s var(--review-ease)}
+  .cal-day:active,.study-link:active,.study-close:active,.appearance-style-card:active {scale:.97}
+  .cal-day,.study-close,.study-link {transition:scale .17s var(--review-ease),transform .22s var(--review-ease),
+    background-color .25s ease,border-color .25s ease,box-shadow .25s ease,opacity .24s ease}
+  .study-link svg,.study-details>summary svg,.pt-settings-row svg,.calendar-stats-action svg {transition:transform .24s var(--review-ease)}
+  .study-link:hover svg,.calendar-stats-action:hover svg {transform:translate(2px,-2px)}
+  .appearance-style-check {animation:pt-selected .28s var(--review-ease)}
+  @keyframes pt-in {from {opacity:0;transform:translateY(8px)} to {opacity:1;transform:none}}
+  @keyframes pt-sheet {from {opacity:0;transform:translateY(24px) scale(.982)} to {opacity:1;transform:none}}
+  @keyframes pt-shade {from {opacity:0} to {opacity:1}}
+  @keyframes pt-draw {from {stroke-dasharray:0 24}}
+  @keyframes pt-bar {from {transform:scaleX(0)} to {transform:scaleX(1)}}
+  @keyframes pt-cell {from {opacity:.72;transform:translateY(4px)} to {opacity:1;transform:none}}
+  @keyframes pt-selected {0% {transform:scale(.96)} 70% {transform:scale(1.012)} 100% {transform:none}}
+  @keyframes pt-ring {from {opacity:.54;transform:scale(.91)} to {opacity:0;transform:none}}
+}
+@media(prefers-reduced-motion:reduce) {
+  :root {scroll-behavior:auto!important}
+  :root .app-shell :is(.page-motion,.study-modal,.cal-grid,.cal-day,.panel,.calendar-month-highlights,.study-week i),
+  :root .app-shell *,:root .app-shell *::before,:root .app-shell *::after {animation:none!important;transition:none!important}
+}
+@media(prefers-reduced-transparency:reduce) {
+  .study-modal::backdrop {backdrop-filter:none;background:rgba(6,15,32,.75)}
+}

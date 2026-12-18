@@ -1,0 +1,118 @@
+/* The backdrop below the entire rail only blurs. Draw the rail's paint and
+   curved stroke on either side of the lens so no straight border shows through. */
+@media(max-width:880px) {
+  :root[data-web-ui] .b13-bar {box-shadow:0 6px 18px rgb(var(--shade) / .085)}
+  :root[data-web-ui][data-ui-style=glass] .b13-dock .b13-bar .pt-dock-glass {
+    background:transparent;box-shadow:none
+  }
+  :root[data-web-ui] .b13-dock .b13-bar .pt-dock-glass::before {display:none}
+  .b14-rail,.b14-reflection {position:absolute;inset:0;border-radius:99px;pointer-events:none}
+  .b14-rail {
+    transform-origin:0 0;
+    background:linear-gradient(to right,transparent,rgb(var(--wash) / .6) 17% 83%,transparent),
+      rgb(var(--wash) / calc(.42 + var(--tint)*.78));
+    box-shadow:inset 0 0 0 .55px var(--rim-dark),inset 0 1.5px 1.5px var(--rim-light),
+      inset 0 -1.5px 1.5px var(--rim-light),inset 0 0 11px rgb(var(--shade) / .035);
+  }
+  .b14-reflection {overflow:hidden}
+  .b13-lens[data-raised] .b14-reflection {filter:var(--rail)}
+  .b14-reflection .b14-rail {opacity:calc(1 - .28*var(--lift))}
+  /* Dispersion follows the actual rounded end of the panel under the lens. */
+  .b14-reflection .b14-rail::after {
+    content:"";position:absolute;inset:0;border-radius:inherit;opacity:var(--lift);
+    box-shadow:inset 1.2px 0 1px #ffc76980,inset -1.2px 0 1px #68dbff99,
+      inset 0 1px 1px rgb(var(--shade) / .12),inset 0 -1px 1px rgb(var(--shade) / .10);
+  }
+  :root[data-web-ui] .b13-lens {background:none}
+  :root[data-web-ui] .b13-lens .b13-item {transform:scale(var(--zoom))}
+  :root[data-web-ui] .b13-lens .b13-image::before {
+    content:"";position:absolute;inset:0;border-radius:inherit;
+    background:var(--selection);opacity:calc(1 - var(--lift));
+  }
+  :root[data-web-ui] .b13-crystal::after {display:none}
+  :root[data-web-ui] .b13-crystal::before {
+    background:radial-gradient(ellipse 48% 15% at var(--glint) 0,var(--rim-light),transparent),
+      radial-gradient(ellipse 40% 17% at calc(100% - var(--glint)) 100%,var(--rim-light),transparent);
+    box-shadow:inset 1px 0 1px #B3FBFF66,inset -1px 0 1px #F9CBFC5C
+  }
+  :root[data-web-ui] .b13-lens::after {
+    content:"";position:absolute;inset:0;border-radius:inherit;opacity:var(--lift);
+    box-shadow:inset 0 1px 1.2px var(--rim-light),inset 0 -1px 1.2px var(--rim-light),
+      inset 0 11px 11px -6px rgb(var(--shade) / .12),inset 0 0 0 .5px var(--rim-dark)
+  }
+}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active) {
+  :root[data-web-ui] .b14-rail,:root[data-web-ui] .b13-lens {background:var(--panel);opacity:1}
+  .b13-lens[data-raised] .b14-reflection {filter:none}
+  .b14-reflection .b14-rail::after {display:none}
+  :root[data-web-ui] .b13-lens::after {display:none}
+}
+
+/* Solid A1 controls in the current palette. Leave shift colours and the
+   owner's optional primary gradient intact. */
+:root[data-web-ui][data-ui-style=glass] {
+  --control:#fff;--control-alt:#f4f8fc;--control-edge:#d6e1ed;--control-on:#dfedff;
+  --control-shadow:0 2px 5px #1e35570a;--action:#075fb9;--on-action:white;
+}
+:root[data-web-ui][data-ui-style=glass][data-theme=dark] {
+  --control:#202f42;--control-alt:#26394f;--control-edge:#3a4d65;--control-on:#203f61;
+  --control-shadow:0 2px 5px #040b131c;--action:#99ceff;--on-action:#0d253d;
+}
+:root[data-web-ui][data-ui-style=glass] .app-shell :is(.workspace-picker,.theme-switch,
+    .calendar-layout-launch,.calendar-editor-jump,.zmina-primary-nav,.pt-settings-quick,.pt-settings-list) {
+  background:var(--control);border-color:var(--control-edge);box-shadow:var(--control-shadow);
+  -webkit-backdrop-filter:none;backdrop-filter:none;
+}
+:root[data-web-ui][data-ui-style=glass] .app-shell :is(.workspace-picker,.theme-switch,.calendar-editor-jump) {border-radius:11px}
+:root[data-web-ui][data-ui-style=glass] .app-shell :is(.workspace-icon,.cal-arrows button) {border-radius:9px}
+:root[data-web-ui][data-ui-style=glass] .app-shell :is(.zmina-primary-nav,.appearance-theme-options button,.calendar-payout-switch) {border-radius:12px}
+:root[data-web-ui][data-ui-style=glass] .app-shell :is(.btn,.cal-day,.zmina-primary-nav button,.zmina-primary-nav .b12-indicator) {border-radius:10px}
+:root[data-web-ui][data-ui-style=glass] .app-shell .theme-option {border-radius:8px;background:var(--control)}
+:root[data-web-ui][data-ui-style=glass] .app-shell :is(.study-period .cal-arrows,.appearance-theme-options) {
+  background:none;border:0;box-shadow:none;padding:0
+}
+:root[data-web-ui][data-ui-style=glass] .app-shell :is(.cal-arrows button,.appearance-theme-options button,
+    .calendar-view-options button:not(.active),.appearance-gradient-option:not(.selected),.btn-outline) {
+  background:var(--control-alt);border-color:var(--control-edge)
+}
+:root[data-web-ui][data-ui-style=glass] .app-shell :is(.theme-option.active,.calendar-view-options button.active,
+    .appearance-theme-options button.selected,.calendar-stats-action) {
+  background:var(--control-on);color:var(--glass-spot);border-color:color-mix(in srgb,var(--glass-spot) 40%,var(--control-on));box-shadow:none
+}
+:root[data-web-ui][data-ui-style=glass][data-ui-gradient=off] .app-shell .zmina-primary-nav .b12-surface {background:var(--control-on)}
+:root[data-web-ui][data-ui-style=glass][data-ui-gradient=off] .app-shell .btn-primary {
+  background:var(--action);color:var(--on-action);box-shadow:var(--control-shadow)
+}
+:root[data-web-ui][data-ui-style=glass] .app-shell .calendar-panel .cal-day:not(.has-shift,.selected) {
+  background:var(--control)
+}
+:root[data-web-ui][data-ui-style=glass] .app-shell .calendar-stats-action {border-radius:12px}
+:root[data-web-ui][data-ui-style=glass] .app-shell :is(.pt-settings-row,.workspace-popover button,.day-editor-title button,
+    .extra-top button,.pattern-remove,.link-button,.appearance-reset,.pt-settings-back,.onboard-skip,.onboard-link,
+    .paytakt-update-release-link,.demo-button,.demo-banner button) {
+  background-color:var(--control)
+}
+:root[data-web-ui][data-ui-style=glass] .app-shell :is(.link-button,.appearance-reset,.pt-settings-back) {
+  color:var(--glass-spot);padding:6px 9px;border-radius:9px
+}
+:root[data-web-ui][data-ui-style=glass] .app-shell .study-sheet .study-close {
+  background:var(--control);color:var(--text);border-radius:11px;box-shadow:var(--control-shadow)
+}
+:root[data-web-ui][data-ui-style=glass] .btn-danger {
+  background:color-mix(in srgb,#d65c63 8%,var(--control));color:color-mix(in srgb,#d65c63 66%,var(--text))
+}
+:root[data-web-ui][data-ui-style=glass] .app-shell .workspace-popover button.current {background:var(--control-on)}
+@media(hover:hover) {
+  :root[data-web-ui][data-ui-style=glass] .app-shell :is(.workspace-picker,.theme-option,.cal-arrows button,
+    .pt-settings-row,.pt-settings-quick,.btn-outline,.link-button,.workspace-popover button):hover {
+    background-color:var(--control-on);color:var(--glass-spot)
+  }
+}
+@media(prefers-reduced-motion:no-preference) {
+  :root[data-web-ui][data-ui-style=glass] .app-shell :is(.theme-option,.cal-arrows button,.calendar-editor-jump,.calendar-layout-launch) {
+    transition:transform .16s ease,background-color .16s ease
+  }
+  :root[data-web-ui][data-ui-style=glass] .app-shell :is(.theme-option,.cal-arrows button,.calendar-editor-jump,.calendar-layout-launch):active {
+    transform:scale(.96)
+  }
+}

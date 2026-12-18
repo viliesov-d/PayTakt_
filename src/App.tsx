@@ -7,7 +7,12 @@ import {AppearanceSettings} from './components/AppearanceSettings'
 import {SettingsHome, SettingsSectionHeader, isSettingsSection, type SettingsSection} from './components/SettingsHome'
 import {OpticalGlass} from './components/OpticalGlass'
 import {MobileNavigation} from './components/MobileNavigation'
-import {WebMobileNavigation} from './components/WebMobileNavigation'
+import {WebMobileNavigation as OriginalTabs} from './components/WebMobileNavigation'
+import {MobileTabs,Indicator} from './web/Navigation'
+import {BrowserTabs} from './web/LiquidTabs'
+import {Period,DayDetails,moveFocus} from './web/Day'
+import {label as webLabel,filterLabel} from './web/labels'
+import {webRevision,webLayout,type ViewPeriod} from './web/design'
 import {PwaInstallCard} from './components/PwaInstallCard'
 import {setAndroidSystemBarContrast} from './lib/nativeSystemBars'
 import {gradientCss, readAppearance, saveAppearance, type AppearancePreferences} from './lib/uiPreferences'
@@ -61,6 +66,7 @@ type Page = 'setup' | 'dashboard' | 'calendar' | 'statistics' | 'pay' | 'rules' 
 type Session = { uid: string; email: string; name: string; demo: boolean }
 const dateFormat = { format: formatDate }
 const monthFormat = { format: formatMonth }
+const WebMobileNavigation = webRevision>=13 ? BrowserTabs : webRevision>=12 ? MobileTabs : OriginalTabs
 const weekdayLabels = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд']
 const defaultShift = (date: string): Shift => ({ id: date, date, start: '09:00', end: '18:00', breakMinutes: 60, status: 'planned', note: '', dayType:'work', kind:'regular', additionalShifts:[], overtimeMinutes:0, plannedWorkday:true, plannedMinutes:480 })
 const nav: { id: Page; title: string; icon: typeof LayoutDashboard; companyOnly?: boolean }[] = [
@@ -153,8 +159,8 @@ function Dashboard({ workspace, shifts, paySettings, salesByMonth, unitsByMonth,
   </>
 }
 
-function CalendarPage({ shifts, confirmedShifts, queuedShiftEdits, workspace, templates, initialPreset, overtimePreset, paySettings, salesByMonth, unitsByMonth, cashRecords, cashPrefs, performance, monthlyTargets, cashByMonth, dailyWages, onSaveDailyWage, onRemoveDailyWage, onSaveCash, onDeleteCash, onGoStatistics, onSaveOvertimePreset, onSave, onApplyPattern, onDelete, onSaveTemplate, onDeleteTemplate, scheduleOnly=false }: {
-  shifts: Shift[]; confirmedShifts:Shift[]; queuedShiftEdits:OfflineEdit[];
+function CalendarPage({ period, shifts, confirmedShifts, queuedShiftEdits, workspace, templates, initialPreset, overtimePreset, paySettings, salesByMonth, unitsByMonth, cashRecords, cashPrefs, performance, monthlyTargets, cashByMonth, dailyWages, onSaveDailyWage, onRemoveDailyWage, onSaveCash, onDeleteCash, onGoStatistics, onSaveOvertimePreset, onSave, onApplyPattern, onDelete, onSaveTemplate, onDeleteTemplate, scheduleOnly=false }: {
+  period?:ViewPeriod|null; shifts: Shift[]; confirmedShifts:Shift[]; queuedShiftEdits:OfflineEdit[];
   workspace: Workspace; demo: boolean; templates: ScheduleTemplate[]; initialPreset: TemplatePreset;
   overtimePreset:OvertimePreset; paySettings:PaySettings|null; salesByMonth:Record<string,number>; unitsByMonth:Record<string,number>;
   cashRecords:DailyCash[]; cashPrefs:CashPreferences; performance:PerformanceSettings; monthlyTargets:Record<string,number>;cashByMonth:Record<string,number>;dailyWages:Record<string,number>;onSaveDailyWage:(date:string,amount:number)=>Promise<void>;onRemoveDailyWage:(date:string)=>Promise<void>;
@@ -166,15 +172,23 @@ function CalendarPage({ shifts, confirmedShifts, queuedShiftEdits, workspace, te
   onDeleteTemplate: (id:string)=>Promise<void>; scheduleOnly?:boolean;
 }) {
   const today = new Date()
-  const [year, setYear] = useState(today.getFullYear())
-  const [month, setMonth] = useState(today.getMonth())
+  const initial = period?.date ? new Date(period.date + 'T12:00') : today
+  const [year, setYear] = useState(initial.getFullYear())
+  const [month, setMonth] = useState(initial.getMonth())
   // Direction only controls the visual transition, never the payroll or calendar data.
   const [monthDirection, setMonthDirection] = useState<-1 | 0 | 1>(0)
-  const [selected, setSelected] = useState(toDateKey(today))
+  const [dayPanel, setDayPanel] = useState<'day'|'edit'|null>(null)
+  const [selected, setSelected] = useState(() => {
+    const key = toDateKey(today)
+    if (!period || period.date) return period?.date || key
+    return shifts.filter(s => s.status === 'worked' && s.date.startsWith(key.slice(0,7)))
+      .map(s => s.date).sort().at(-1) ?? key
+  })
+  useEffect(()=>{if (period) period.date = selected}, [period,selected])
   // Keep async quick-action replies tied to the date that initiated the write.
   const selectedRef=useRef(selected)
   selectedRef.current=selected
-  const [draft, setDraft] = useState<Shift>(defaultShift(toDateKey(today)))
+  const [draft, setDraft] = useState<Shift>(defaultShift(selected))
   const [busy, setBusy] = useState(false)
   const [quickBusy, setQuickBusy] = useState(false)
   const quickLock = useRef(false)
@@ -470,7 +484,10 @@ function CalendarPage({ shifts, confirmedShifts, queuedShiftEdits, workspace, te
       setCycleOpen(false)
     }catch(e){setCycleMessage(friendlyError(e))}finally{setCycleBusy(false)}
   }
-  const select=(day:number)=>setSelected(toDateKey(new Date(year,month,day)))
+  const select=(day:number)=>{
+    setSelected(toDateKey(new Date(year,month,day)))
+    if (webLayout && layout.visible.editor && matchMedia('(max-width:899px)').matches) setDayPanel('day')
+  }
   const moveMonth=(n:number)=>{
     const date=new Date(year,month+n,1)
     setMonthDirection(n<0?-1:1)
@@ -603,6 +620,7 @@ function CalendarPage({ shifts, confirmedShifts, queuedShiftEdits, workspace, te
     </>}
     {!scheduleOnly&&<>
     <div className="calendar-layout-options">
+      {webLayout && <Period month={monthKey} move={moveMonth} today={jumpToToday}/>}
       <button type="button" className="btn btn-outline calendar-layout-launch" aria-expanded={layoutOpen}
         aria-controls="calendar-layout-settings" onClick={()=>setLayoutOpen(v=>!v)}>
         <SlidersHorizontal size={20}/> <span>{layoutOpen?'Закрити налаштування':'Налаштувати вигляд'}</span>
@@ -671,7 +689,8 @@ function CalendarPage({ shifts, confirmedShifts, queuedShiftEdits, workspace, te
               onChange={e=>changeLayout({...layout,visible:{...layout.visible,editor:e.target.checked}})}/>
           </label>
           <label className="calendar-layout-extra-toggle">
-            <span><strong>{tr("Редактор над календарем на комп’ютері")}</strong><small>{tr("На телефоні редактор і так знаходиться зверху.")}</small></span>
+            <span><strong>{tr("Редактор над календарем на комп’ютері")}</strong><small>{webLayout ? webLabel('На телефоні торкнися дати, щоб відкрити панель дня.',
+              'On a phone, tap a date to open the day panel.', 'На телефоне коснись даты, чтобы открыть панель дня.') : tr("На телефоні редактор і так знаходиться зверху.")}</small></span>
             <input type="checkbox" checked={layout.dayTop}
               onChange={e=>changeLayout({...layout,dayTop:e.target.checked})}/>
           </label>
@@ -685,8 +704,9 @@ function CalendarPage({ shifts, confirmedShifts, queuedShiftEdits, workspace, te
       <section className="panel calendar-panel"><div className="calendar-toolbar"><div><h3 key={monthKey} aria-live="polite" aria-atomic="true">{monthFormat.format(new Date(year,month,1))}</h3></div>
         <div className="cal-arrows"><button type="button" aria-label="Попередній місяць" onClick={()=>moveMonth(-1)}><ChevronLeft size={20}/></button><button type="button" aria-label="Поточний місяць" className="cal-today" onClick={jumpToToday}>{tr("Сьогодні")}</button><button type="button" aria-label="Наступний місяць" onClick={()=>moveMonth(1)}><ChevronRight size={20}/></button></div></div>
         <div className="calendar-view-options" role="group" aria-label="Фільтр днів календаря">
-          {([['all','Усі дні'],['worked','Відпрацьовані'],...(visible.overtimeSettings||historicalOvertime?[['overtime','Понаднормові'] as const]:[])] as const).map(([id,label])=><button type="button" key={id} className={calendarFilter===id?'active':''} onClick={()=>setCalendarFilter(id)} aria-pressed={calendarFilter===id}>{label}</button>)}
-          <label className="calendar-payout-switch"><input type="checkbox" checked={showPayouts} onChange={e=>setShowPayouts(e.target.checked)}/> {tr("Дати виплат")}</label>
+          {([['all','Усі дні'],['worked','Відпрацьовані'],...(visible.overtimeSettings||historicalOvertime?[['overtime','Понаднормові'] as const]:[])] as const).map(([id,label])=><button type="button" key={id} className={calendarFilter===id?'active':''} onClick={()=>setCalendarFilter(id)} aria-pressed={calendarFilter===id}>{webLayout ? filterLabel(id) : label}</button>)}
+          <label className="calendar-payout-switch" title={webLayout ? tr('Дати виплат') : undefined}>
+            {webLayout && <Wallet size={18} aria-hidden="true"/>}<input type="checkbox" checked={showPayouts} onChange={e=>setShowPayouts(e.target.checked)}/> {tr("Дати виплат")}</label>
         </div>
         <div className="calendar-grid-viewport">
         <div key={monthKey} className={`cal-grid ${monthDirection===1?'month-slide-next':monthDirection===-1?'month-slide-prev':''}`} role="group" aria-label={`Календар за ${monthFormat.format(new Date(year,month,1))}`}>{weekdayLabels.map(d=><div className="cal-weekday" key={d}>{tr(d)}</div>)}{cells.map((day,i)=>{
@@ -699,7 +719,8 @@ function CalendarPage({ shifts, confirmedShifts, queuedShiftEdits, workspace, te
           const payouts=showPayouts?(paymentsByDay.get(date)??[]):[]
           const workedDay=shift&&(shift.status==='worked'||shift.additionalShifts?.some(e=>e.status==='worked'))
           const subdued=calendarFilter==='worked'?!workedDay:calendarFilter==='overtime'?overtime===0:false
-          return <button type="button" key={date} className={`cal-day ${selected===date?'selected':''} ${date===toDateKey(today)?'today':''} ${shift?'has-shift':''} ${workedDay?'is-worked':''} ${off?'has-leave':''} ${subdued?'cal-day-muted':''} ${payouts.length?'cal-has-payout':''}`} onClick={()=>select(day)} aria-pressed={selected===date} aria-label={`${date}${label?' — '+label:''}${payouts.length?' · запланована виплата':''}`}><span className="day-number">{day}</span>{shift&&<span key={`${date}-${shift.status}-${shift.dayType??'work'}`} className={`shift-indicator ${off?'leave':shift.status==='worked'?'worked':''}`}>{label}</span>}{overtime>0&&<span key={`${date}-overtime-${overtime}`} className="calendar-overtime" aria-label={`Понаднормові: ${(overtime/60).toLocaleString('uk-UA',{maximumFractionDigits:2})} годин`} title={`Понаднормові: ${(overtime/60).toLocaleString('uk-UA',{maximumFractionDigits:2})} годин`}>+{(overtime/60).toLocaleString('uk-UA',{maximumFractionDigits:2})} год</span> }{performance.manualDailyPay&&dailyWages[date]!==undefined&&!off&&<span className="calendar-wage-marker" title={`Заробіток: ${moneyUA(dailyWages[date])}`}><Wallet size={14}/></span>}{cashPrefs.enabled&&cashRecords.some(r=>r.date===date)&&!off&&<span key={`${date}-cash`} className="calendar-cash-marker" title="Каса за день"><ReceiptText size={14}/></span>}{payouts.length>0&&<span key={`${date}-payout-${payouts.length}`} className="calendar-payout-marker"><Wallet size={12}/>{payouts.length>1?`${payouts.length} виплати`:'Виплата'}</span>}</button>
+          return <button type="button" key={date} className={`cal-day ${selected===date?'selected':''} ${date===toDateKey(today)?'today':''} ${shift?'has-shift':''} ${workedDay?'is-worked':''} ${off?'has-leave':''} ${subdued?'cal-day-muted':''} ${payouts.length?'cal-has-payout':''}`} tabIndex={webLayout && selected!==date ? -1 : undefined}
+            onKeyDown={webLayout ? moveFocus : undefined} onClick={()=>select(day)} aria-pressed={selected===date} aria-label={`${date}${label?' — '+label:''}${payouts.length?' · запланована виплата':''}`}><span className="day-number">{day}</span>{shift&&<span key={`${date}-${shift.status}-${shift.dayType??'work'}`} className={`shift-indicator ${off?'leave':shift.status==='worked'?'worked':''}`}>{label}</span>}{overtime>0&&<span key={`${date}-overtime-${overtime}`} className="calendar-overtime" aria-label={`Понаднормові: ${(overtime/60).toLocaleString('uk-UA',{maximumFractionDigits:2})} годин`} title={`Понаднормові: ${(overtime/60).toLocaleString('uk-UA',{maximumFractionDigits:2})} годин`}>+{(overtime/60).toLocaleString('uk-UA',{maximumFractionDigits:2})} год</span> }{performance.manualDailyPay&&dailyWages[date]!==undefined&&!off&&<span className="calendar-wage-marker" title={`Заробіток: ${moneyUA(dailyWages[date])}`}><Wallet size={14}/></span>}{cashPrefs.enabled&&cashRecords.some(r=>r.date===date)&&!off&&<span key={`${date}-cash`} className="calendar-cash-marker" title="Каса за день"><ReceiptText size={14}/></span>}{payouts.length>0&&<span key={`${date}-payout-${payouts.length}`} className="calendar-payout-marker"><Wallet size={12}/>{payouts.length>1?`${payouts.length} виплати`:'Виплата'}</span>}</button>
         })}</div>
         </div>
         <div className="cal-legend"><span><i className="legend-dot planned"/> {tr("Заплановано")}</span><span><i className="legend-dot worked"/> {tr("Відпрацьовано")}</span><span><i className="legend-dot leave"/> {tr("Вихідний / відсутність")}</span><span><i className="legend-border"/> {tr("Обрано")}</span><span><i className="legend-dot payout"/> {tr("Дата виплати")}</span></div>
@@ -710,7 +731,7 @@ function CalendarPage({ shifts, confirmedShifts, queuedShiftEdits, workspace, te
             <small>{selectedDayStatus}</small>
           </span>
           {layout.visible.editor&&<button type="button" className="calendar-editor-jump"
-            onClick={()=>document.getElementById('calendar-day-editor')?.scrollIntoView({block:'start',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}>
+            onClick={()=>webLayout ? setDayPanel('edit') : document.getElementById('calendar-day-editor')?.scrollIntoView({block:'start',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}>
             {tr("Редагувати")} <ArrowUpRight size={16} aria-hidden="true"/>
           </button>}
         </div>
@@ -733,7 +754,11 @@ function CalendarPage({ shifts, confirmedShifts, queuedShiftEdits, workspace, te
           </div>
         </div>}
       </div>
-      {layout.visible.editor&&<div className="calendar-day-slot"><section id="calendar-day-editor" className="panel editor-panel day-editor-v2" aria-label="Редактор дня">
+      {layout.visible.editor&&<div className="calendar-day-slot">
+        <DayDetails active={webLayout} date={selected} shift={selectedCalendarShift} status={selectedDayStatus}
+          panel={dayPanel} change={setDayPanel} settings={paySettings} performance={performance}
+          wage={dailyWages[selected]} payments={showPayouts ? selectedPayments : []} onMoney={onGoStatistics}>
+      <section id="calendar-day-editor" className="panel editor-panel day-editor-v2" aria-label="Редактор дня">
         <div className="panel-title day-editor-header">
           <div><div className="eyebrow">{tr("ОБРАНИЙ ДЕНЬ")}</div><h3 key={selected}>{dateFormat.format(new Date(selected+'T12:00'))}</h3></div>
           <div className="editor-icon"><CalendarDays size={22}/></div>
@@ -769,7 +794,7 @@ function CalendarPage({ shifts, confirmedShifts, queuedShiftEdits, workspace, te
                     `${draft.overtimeExtra.start}–${draft.overtimeExtra.end} · ${draft.overtimeExtra.basisPoints/100}% · Натисни, щоб прибрати`:
                     `${overtimePreset.start}–${overtimePreset.end} · ${overtimePreset.basisPoints/100}% · Збереження одним натисканням`}</small></span>
               </button>
-              
+
             </div>}
           </>}
           {(performance.manualDailyPay||cashPrefs.enabled)&&(draft.dayType??'work')==='work'&&<form className="day-money-entry" onSubmit={saveDayMoney}>
@@ -834,7 +859,9 @@ function CalendarPage({ shifts, confirmedShifts, queuedShiftEdits, workspace, te
           </form>
         </details>
 
-      </section></div>}
+      </section>
+        </DayDetails>
+      </div>}
     </div>
     </>}
   </>
@@ -918,7 +945,7 @@ function SettingsPage({ session, workspace, workspaces, theme, setTheme, appeara
     {section==='home'&&<SettingsHome
       language={presentation.language} appearance={appearance} theme={theme}
       workspaceName={workspace.name} workspacesCount={workspaces.length}
-      remindersEnabled={remindersEnabled} onOpen={onSectionChange} onGoRules={onGoRules}/>} 
+      remindersEnabled={remindersEnabled} onOpen={onSectionChange} onGoRules={onGoRules}/>}
     {section==='home'&&pwaPanel}
     {section!=='home'&&<SettingsSectionHeader section={section}
       language={presentation.language} onBack={()=>onSectionChange('home')}/>}
@@ -1191,7 +1218,7 @@ export default function App(){
     }
   },[isNativeAndroid,checkUpdates])
   const [theme,setTheme]=useState<ThemeChoice>(readTheme)
-  const [appearance,setAppearance]=useState<AppearancePreferences>(readAppearance)
+  const [appearance,setAppearance]=useState<AppearancePreferences>(()=>readAppearance(webRevision>=12?'glass':'classic'))
   const [networkOnline,setNetworkOnline]=useState(()=>typeof navigator==='undefined'||navigator.onLine)
   useEffect(()=>{
     const update=()=>setNetworkOnline(navigator.onLine)
@@ -1205,6 +1232,7 @@ export default function App(){
   const [error,setError]=useState('')
   const [workspaces,setWorkspaces]=useState<Workspace[]>([])
   const [workspace,setWorkspace]=useState<Workspace|null>(null)
+  const period = useMemo(()=>webLayout ? {date:''} : null, [session?.uid,workspace?.id])
   const [reminderRecord,setReminderRecord]=useState<{key:string;prefs:ReminderPreferences}>({key:'',prefs:defaultReminders})
   const [reminderBusy,setReminderBusy]=useState(false)
   const [reminderError,setReminderError]=useState('')
@@ -1900,7 +1928,7 @@ export default function App(){
   if(!workspace)return <div className="loading-screen"><Logo/><div className="firebase-note wide">{error||'Не вдалося відкрити робочий простір. Перевір доступ до акаунта.'}</div><button type="button" className="btn btn-outline" onClick={logout}>{tr("Вийти з акаунта")}</button></div>
   if(!session.demo&&(!payLoaded||!shiftsLoaded))return <div className="loading-screen"><Logo/><div className="spinner"/><p>Завантажуємо графік і правила роботи…</p></div>
   if(forceWizard||newWorkspaceNeedsWizard)return <OnboardingWizard key={`${session.uid}:${workspace.id}`} workspaceKey={`${session.uid}:${workspace.id}`} workspaceName={workspace.name} isExisting={Boolean(paySettings||shifts.length)} onComplete={finishOnboarding} onCancel={forceWizard?()=>setForceWizard(false):undefined} onSignOut={()=>void logout()}/>
-  return <div className="app-shell zmina-shell">
+  return <div className="app-shell zmina-shell" data-screen={webLayout ? page : undefined}>
     <header className="zmina-site-header">
       <div className="zmina-header-main">
         <button type="button" className="zmina-brand-home" onClick={()=>navigate('dashboard')} aria-label="PayTakt — головна"><Logo/></button>
@@ -1928,7 +1956,7 @@ export default function App(){
           <button type="button" className="zmina-nav-toggle" onClick={()=>setMobileMenu(v=>!v)} aria-expanded={mobileMenu} aria-controls="zmina-primary-nav" aria-label={mobileMenu?'Згорнути меню':'Відкрити меню'}>{mobileMenu?<X size={22}/>:<Menu size={22}/>}</button>
         </div>
       </div>
-      <nav id="zmina-primary-nav" className={`zmina-primary-nav ${mobileMenu?'expanded':''}`} aria-label="Основна навігація">{allowedNav.map(item=>{const Icon=item.icon;return <button type="button" key={item.id} onClick={()=>navigate(item.id)} className={page===item.id?'active':''} aria-current={page===item.id?'page':undefined}><Icon size={17}/><span>{tr(item.title)}</span></button>})}</nav>
+      <nav id="zmina-primary-nav" className={`zmina-primary-nav ${mobileMenu?'expanded':''}`} aria-label="Основна навігація">{webRevision>=12 && <Indicator index={allowedNav.findIndex(n=>n.id===page)} count={allowedNav.length}/>}{allowedNav.map(item=>{const Icon=item.icon;return <button type="button" key={item.id} onClick={()=>navigate(item.id)} className={page===item.id?'active':''} aria-current={page===item.id?'page':undefined}><Icon size={17}/><span>{tr(item.title)}</span></button>})}</nav>
     </header>
     <div className="main-column">
       <main className="main-content">{session.demo&&<div className="demo-banner"><Sparkles size={16}/><span><strong>Демоверсія.</strong> Зміни календаря й налаштування зарплати тут тимчасові.</span><button type="button" onClick={logout}>До реєстрації <ArrowRight size={15}/></button></div>}{error&&<div className="alert-banner" role="alert">{error}</div>}{overtimePresetError&&<div className="alert-banner" role="alert">Налаштування понаднормових: {overtimePresetError}</div>}{shiftsError&&<div className="alert-banner" role="alert">Не вдалося прочитати зміни: {shiftsError}</div>}{payError&&<div className="alert-banner" role="alert">Налаштування зарплати: {payError}</div>}{salesError&&<div className="alert-banner" role="alert">Показники продажів: {salesError}</div>}{cashError&&<div className="alert-banner" role="alert">Каса: {cashError}</div>}{verificationMessage&&<div className="alert-banner" role="status">{verificationMessage}<button className="small-dismiss" onClick={()=>setVerificationMessage('')} type="button" aria-label="Закрити повідомлення"><X size={16}/></button></div>}
@@ -1936,11 +1964,11 @@ export default function App(){
         <div className="page-motion" key={`${workspace.id}:${page}:${presentation.language}:${presentation.currency}:${presentation.uahPerUnit}`}>
         {page==='setup'&&<SetupPage key={workspace.id} settings={paySettings} loaded={payLoaded} onChoose={chooseSetup}/>}
         {page==='dashboard'&&<Dashboard workspace={workspace} shifts={shifts} paySettings={payLoaded?paySettings:null} performance={performance} monthlyTargets={monthlyTargets} cashByMonth={cashByMonth} dailyWages={dailyWages} salesByMonth={effectiveSales} unitsByMonth={unitsByMonth} onGoCalendar={()=>navigate('calendar')} onCreateCompany={()=>setCreateOpen(true)} onGoPay={()=>navigate('pay')} onGoStatistics={()=>navigate('statistics')}/>}
-        {page==='calendar'&&<CalendarPage key={`${workspace.id}-${suggestedPreset}`} initialPreset={suggestedPreset} shifts={shifts} confirmedShifts={confirmedShifts} queuedShiftEdits={queuedShiftEdits} workspace={workspace} demo={session.demo} templates={templates} overtimePreset={overtimePreset} paySettings={payLoaded?paySettings:null} cashRecords={cashRecords} cashPrefs={cashPrefs} performance={performance} monthlyTargets={monthlyTargets} cashByMonth={cashByMonth} dailyWages={dailyWages} onSaveDailyWage={onSaveDailyWage} onRemoveDailyWage={onRemoveDailyWage} onSaveCash={onSaveCash} onDeleteCash={onDeleteCash} salesByMonth={effectiveSales} unitsByMonth={unitsByMonth} onGoStatistics={()=>navigate('statistics')} onSaveOvertimePreset={onSaveOvertimePreset} onSaveTemplate={onSaveTemplate} onDeleteTemplate={onDeleteTemplate} onSave={onSave} onApplyPattern={onApplyPattern} onDelete={onDelete}/>}
-        {page==='statistics'&&<StatisticsPage key={workspace.id} workspaceName={workspace.name} shifts={shifts} settings={payLoaded?paySettings:null} cashRecords={cashRecords} cashPrefs={cashPrefs} performance={performance} monthlyTargets={monthlyTargets} onSaveTarget={onSaveTarget} onResetTarget={onResetTarget} dailyWages={dailyWages} salesByMonth={effectiveSales} unitsByMonth={unitsByMonth} onCalendar={()=>navigate('calendar')} onRules={()=>navigate('rules')} onPay={()=>navigate('pay')}/>}
+        {page==='calendar'&&<CalendarPage period={period} key={`${workspace.id}-${suggestedPreset}`} initialPreset={suggestedPreset} shifts={shifts} confirmedShifts={confirmedShifts} queuedShiftEdits={queuedShiftEdits} workspace={workspace} demo={session.demo} templates={templates} overtimePreset={overtimePreset} paySettings={payLoaded?paySettings:null} cashRecords={cashRecords} cashPrefs={cashPrefs} performance={performance} monthlyTargets={monthlyTargets} cashByMonth={cashByMonth} dailyWages={dailyWages} onSaveDailyWage={onSaveDailyWage} onRemoveDailyWage={onRemoveDailyWage} onSaveCash={onSaveCash} onDeleteCash={onDeleteCash} salesByMonth={effectiveSales} unitsByMonth={unitsByMonth} onGoStatistics={()=>navigate('statistics')} onSaveOvertimePreset={onSaveOvertimePreset} onSaveTemplate={onSaveTemplate} onDeleteTemplate={onDeleteTemplate} onSave={onSave} onApplyPattern={onApplyPattern} onDelete={onDelete}/>}
+        {page==='statistics'&&<StatisticsPage period={period} key={workspace.id} workspaceName={workspace.name} shifts={shifts} settings={payLoaded?paySettings:null} cashRecords={cashRecords} cashPrefs={cashPrefs} performance={performance} monthlyTargets={monthlyTargets} onSaveTarget={onSaveTarget} onResetTarget={onResetTarget} dailyWages={dailyWages} salesByMonth={effectiveSales} unitsByMonth={unitsByMonth} onCalendar={()=>navigate('calendar')} onRules={()=>navigate('rules')} onPay={()=>navigate('pay')}/>}
         {performanceError&&<div className="alert-banner" role="alert">{performanceError}</div>}
         {page==='pay'&&unitsError&&<p className="form-error" role="alert">{unitsError}</p>}
-        {page==='pay'&&<PayPageV5 key={workspace.id} workspaceName={workspace.name} shifts={shifts} settings={paySettings} performance={performance} targets={monthlyTargets} cashByMonth={cashByMonth} dailyWages={dailyWages} loaded={payLoaded&&salesLoaded&&unitsLoaded&&cashLoaded&&performanceLoaded&&targetsLoaded&&wagesLoaded} salesFromCash={cashPrefs.enabled&&cashPrefs.useForSales} salesByMonth={effectiveSales} onSaveMonthlySales={onSaveMonthlySales} unitsByMonth={unitsByMonth} onSaveMonthlyUnits={onSaveMonthlyUnits} demo={session.demo} goToRules={()=>navigate('rules')}/>}
+        {page==='pay'&&<PayPageV5 period={period} key={workspace.id} workspaceName={workspace.name} shifts={shifts} settings={paySettings} performance={performance} targets={monthlyTargets} cashByMonth={cashByMonth} dailyWages={dailyWages} loaded={payLoaded&&salesLoaded&&unitsLoaded&&cashLoaded&&performanceLoaded&&targetsLoaded&&wagesLoaded} salesFromCash={cashPrefs.enabled&&cashPrefs.useForSales} salesByMonth={effectiveSales} onSaveMonthlySales={onSaveMonthlySales} unitsByMonth={unitsByMonth} onSaveMonthlyUnits={onSaveMonthlyUnits} demo={session.demo} goToRules={()=>navigate('rules')}/>}
         {page==='rules'&&<RulesPageV5 key={workspace.id} shifts={shifts} workspaceName={workspace.name} settings={setupPayDraft??paySettings} loaded={payLoaded} demo={session.demo} onSave={onSavePay} performance={performance} onSavePerformance={onSavePerformance} onApplyZmina={onApplyZmina}/>}
         {page==='team'&&workspace.kind==='company'&&<TeamPage workspace={workspace}/>}
         {page==='settings'&&<SettingsPage session={session} workspace={workspace} workspaces={workspaces} theme={theme} setTheme={setThemeChoice} appearance={appearance} setAppearance={setAppearanceChoice} onCreate={()=>setCreateOpen(true)} onDeleteRequest={setDeleteTarget} onSignOut={()=>void logout()} emailVerified={emailVerified} onVerify={resendVerification} onRefreshVerification={refreshVerification} presentation={presentation} onPresentationChange={onPresentationChange} fxRates={fxRates} section={settingsSection} onSectionChange={next=>{
@@ -1978,7 +2006,7 @@ export default function App(){
           </details>
         </section>}
         {page==='settings'&&settingsSection==='schedule'&&<CalendarPage scheduleOnly key={`${workspace.id}-schedule-${suggestedPreset}`} initialPreset={suggestedPreset} shifts={shifts} confirmedShifts={confirmedShifts} queuedShiftEdits={queuedShiftEdits} workspace={workspace} demo={session.demo} templates={templates} overtimePreset={overtimePreset} paySettings={payLoaded?paySettings:null} cashRecords={cashRecords} cashPrefs={cashPrefs} performance={performance} monthlyTargets={monthlyTargets} cashByMonth={cashByMonth} dailyWages={dailyWages} onSaveDailyWage={onSaveDailyWage} onRemoveDailyWage={onRemoveDailyWage} onSaveCash={onSaveCash} onDeleteCash={onDeleteCash} salesByMonth={effectiveSales} unitsByMonth={unitsByMonth} onGoStatistics={()=>navigate('statistics')} onSaveOvertimePreset={onSaveOvertimePreset} onSaveTemplate={onSaveTemplate} onDeleteTemplate={onDeleteTemplate} onSave={onSave} onApplyPattern={onApplyPattern} onDelete={onDelete}/>}
-        
+
         </div>
         <footer className="main-footer"><span>© {new Date().getFullYear()} PayTakt. Твій графік. Твої правила.</span><span>{isNativeMobile?`PayTakt Mobile v${installedAppVersion}`:'Версія 2.0.0 beta 4'}</span></footer>
       </main>

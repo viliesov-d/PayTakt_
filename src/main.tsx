@@ -11,6 +11,16 @@ import './styles/settings-hub.css'
 import './styles/calendar-quick-jump.css'
 import './styles/android-window.css'
 import './styles/web-liquid-dock.css'
+import {webRevision} from './web/design'
+import siteStyles from './web/site.css?inline'
+
+// Include the web theme in the offline shell without applying it to Capacitor.
+if (webRevision) document.documentElement.dataset.webUi = String(webRevision)
+if (webRevision===15) {
+  const style = document.createElement('style')
+  style.textContent = siteStyles
+  document.head.append(style)
+}
 
 initWebPwa()
 

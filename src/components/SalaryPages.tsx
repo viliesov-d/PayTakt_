@@ -1,3 +1,4 @@
+import type {ViewPeriod} from '../web/design'
 import {tr,inputCurrencyLabel} from '../lib/presentation'
 import {useEffect,useMemo,useState,type FormEvent} from 'react'
 import {Clock3,Wallet,ShieldCheck,Save,CheckCircle2,Info,Sparkles,Moon,Timer,Target,TrendingUp,Plus,Trash2,ChevronDown} from 'lucide-react'
@@ -10,7 +11,7 @@ import {calculatePaymentForecast,firstHalfOnlyShifts} from '../lib/payments'
 import {defaultPaySettings,moneyUA,validatePaySettings,validateMonthlySales,type PaySettings,type CustomRule,type MonthlySales,type MonthlyUnits,type BandPeriod,validateMonthlyUnits,allocateBands,calendarSalaryNorm} from '../lib/salary'
 
 type RuleProps={workspaceName:string;shifts:Shift[];settings:PaySettings|null;loaded:boolean;demo:boolean;onSave:(settings:PaySettings)=>Promise<void>;performance:PerformanceSettings;onSavePerformance:(settings:PerformanceSettings)=>Promise<void>;onApplyZmina:()=>Promise<void>}
-type PayProps={workspaceName:string;shifts:Shift[];settings:PaySettings|null;loaded:boolean;demo:boolean;performance:PerformanceSettings;targets:Record<string,number>;cashByMonth:Record<string,number>;dailyWages:Record<string,number>;salesFromCash:boolean;salesByMonth:Record<string,number>;onSaveMonthlySales:(record:MonthlySales)=>Promise<void>;unitsByMonth:Record<string,number>;onSaveMonthlyUnits:(record:MonthlyUnits)=>Promise<void>;goToRules:()=>void}
+type PayProps={period?:ViewPeriod|null;workspaceName:string;shifts:Shift[];settings:PaySettings|null;loaded:boolean;demo:boolean;performance:PerformanceSettings;targets:Record<string,number>;cashByMonth:Record<string,number>;dailyWages:Record<string,number>;salesFromCash:boolean;salesByMonth:Record<string,number>;onSaveMonthlySales:(record:MonthlySales)=>Promise<void>;unitsByMonth:Record<string,number>;onSaveMonthlyUnits:(record:MonthlyUnits)=>Promise<void>;goToRules:()=>void}
 const currentMonth=()=>new Date().toLocaleDateString('sv-SE',{year:'numeric',month:'2-digit'})
 const validMonth=/^(19\d{2}|20\d{2}|2100)-(0[1-9]|1[0-2])$/
 const amountValue=(n:number)=>String(n/100)
@@ -139,8 +140,11 @@ export function RulesPageV5({workspaceName,shifts,settings,loaded,demo,onSave,pe
     <PerformanceRulesEditor settings={performance} onSave={onSavePerformance} onApplyZmina={onApplyZmina} demo={demo}/>
   </div>
 }
-export function PayPageV5({workspaceName,shifts,settings,loaded,demo,salesFromCash,salesByMonth,onSaveMonthlySales,unitsByMonth,onSaveMonthlyUnits,goToRules,performance,targets,cashByMonth,dailyWages}:PayProps){
-  const [month,setMonth]=useState(currentMonth)
+export function PayPageV5({period,workspaceName,shifts,settings,loaded,demo,salesFromCash,salesByMonth,onSaveMonthlySales,unitsByMonth,onSaveMonthlyUnits,goToRules,performance,targets,cashByMonth,dailyWages}:PayProps){
+  const [month,setMonth]=useState(()=>period?.date.slice(0,7) || currentMonth())
+  useEffect(()=>{
+    if (period && validMonth.test(month) && !period.date.startsWith(month)) period.date = month + '-01'
+  },[period,month])
   const [salesDraft,setSalesDraft]=useState('0')
   const [unitsDraft,setUnitsDraft]=useState('0')
   const [unitsMessage,setUnitsMessage]=useState('')

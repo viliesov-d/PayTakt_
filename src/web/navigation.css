@@ -1,0 +1,230 @@
+/* Keep the page and dock using
+   one set of dimensions so a long month can scroll fully above the tabs. */
+:root[data-web-ui] {
+  --dock-height:77px;
+  --dock-bottom:calc(12px + env(safe-area-inset-bottom,0px));
+  --slide:cubic-bezier(.34,.065,.29,1);
+}
+:root[data-web-ui] :is([data-screen=calendar],[data-screen=statistics]) .main-footer {
+  margin-top:14px;padding-block:16px;
+}
+@media(max-width:880px) {
+  :root[data-web-ui] .app-shell:is([data-screen=calendar],[data-screen=statistics]) .main-content {
+    padding-bottom:calc(var(--dock-height) + var(--dock-bottom) + 8px);
+  }
+  /* The version remains in Settings and on the other pages. */
+  :root[data-web-ui] [data-screen=calendar] .main-footer {display:none}
+  :root[data-web-ui] .study-period h1 span {font-size:.84em}
+}
+@media(min-width:375px) and (max-width:414px) {
+  :root[data-web-ui] .study-period h1 {font-size:clamp(20px,calc(10vw - 17px),24px)}
+  :root[data-web-ui] .study-period .cal-arrows button {min-width:37px}
+  :root[data-web-ui] .study-period .cal-arrows .cal-today {padding-inline:4px}
+}
+/* Keep the desktop tab track stationary when opening the A1 settings page. */
+@media(min-width:1120px) {
+  :root[data-web-ui] .zmina-site-header {
+    display:flex;align-items:center;gap:24px;min-height:76px;border-bottom:1px solid var(--border);
+    width:min(calc(100% - 88px),1224px);padding:0;
+  }
+  :root[data-web-ui] .zmina-header-main {display:contents}
+  :root[data-web-ui] .zmina-brand-home {order:-2}
+  :root[data-web-ui] .app-shell .zmina-primary-nav {order:-1;margin:0;border:0;max-width:none}
+  :root[data-web-ui] .zmina-header-tools .zmina-calendar-return {display:none}
+}
+:root[data-web-ui] .app-shell .zmina-primary-nav {position:relative;isolation:isolate;padding:7px 6px}
+:root[data-web-ui] .zmina-primary-nav button {position:relative;z-index:1}
+:root[data-web-ui] .app-shell .zmina-primary-nav button.active {background:transparent}
+:root[data-web-ui][data-ui-gradient=on] .app-shell .zmina-primary-nav button.active {color:white}
+.b12-indicator {
+  position:absolute;pointer-events:none;z-index:1;left:0;inset-block:7px;
+  border-radius:21px;will-change:transform;
+}
+.b12-surface {position:absolute;inset:0;border-radius:inherit;overflow:hidden;background:var(--mint-soft)}
+.zmina-primary-nav .b12-indicator {z-index:0;border-radius:10px}
+.zmina-primary-nav .b12-surface {background:var(--zmina-deep)}
+:root[data-ui-style=soft] .zmina-primary-nav .b12-surface {background:var(--mint-soft)}
+:root[data-ui-style=oled][data-theme=dark] .zmina-primary-nav .b12-surface {
+  background-color:var(--mint-soft);box-shadow:inset 0 0 0 1px var(--border)}
+:root[data-ui-gradient=on] .zmina-primary-nav .b12-surface {
+  background-image:linear-gradient(#0816276b,#0816276b),var(--pt-gradient)}
+.b12-dock {display:none}
+@media(max-width:880px) {
+  .b12-dock {
+    isolation:isolate;position:fixed;inset:auto 12px var(--dock-bottom);z-index:65;
+    display:flex;align-items:stretch;gap:5px;margin-inline:auto;max-width:560px;
+    height:var(--dock-height);padding:7px;border-radius:28px;border:1px solid var(--border);
+    background:var(--panel);box-shadow:0 9px 24px #0f23361a;
+    touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;
+  }
+  .b12-dock button {
+    position:relative;z-index:2;display:flex;flex:1;min-width:0;align-items:center;justify-content:center;
+    flex-direction:column;gap:5px;padding:4px;border:0;border-radius:inherit;color:var(--muted-deep);
+    font-size:10.5px;line-height:1.15;font-weight:750;background:transparent;
+  }
+  .b12-dock button svg {width:23px;height:23px}
+  .b12-dock button span {max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .b12-dock button.active {color:var(--mint)}
+  .b12-dock button:focus-visible {outline:2px solid var(--mint);outline-offset:-2px}
+  :root[data-ui-style=classic] .b12-dock .b12-surface {box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--mint) 20%,transparent)}
+  :root[data-ui-style=soft] .b12-dock {box-shadow:0 7px 20px #17272410;border-color:transparent;border-radius:26px}
+  :root[data-ui-style=soft] .b12-dock button.active {color:var(--text)}
+  :root[data-ui-style=oled] .b12-dock {box-shadow:none}
+  :root[data-ui-style=oled] .b12-dock .b12-surface {box-shadow:inset 0 0 0 1px var(--border)}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .b12-indicator {transition:transform 380ms var(--slide),width 380ms var(--slide)}
+  .b12-dock[data-dragging=true] .b12-indicator {transition:transform 65ms ease-out}
+  .b12-dock button {transition:color .24s ease}
+  .b12-dock button svg {transition:transform .25s var(--slide)}
+  .b12-dock button:active svg {transform:scale(.9)}
+  .b12-dock button.active svg {transform:scale(1.045)}
+}
+@media(prefers-reduced-motion:reduce) {
+  :root[data-web-ui] .app-shell .b12-indicator {transition:none!important}
+}
+
+/* Liquid Glass. Colour behind the material comes through the translucent
+   surfaces. The dock and the selected tab use separate optical layers. */
+:root[data-web-ui][data-ui-style=glass] {
+  --glass-base:255 255 255;--glass-glint:rgb(255 255 255 / .90);--glass-edge:rgb(255 255 255 / .72);
+  --glass-dim:rgb(71 93 125 / .14);--glass-shadow:rgb(24 50 81 / .12);
+  --glass-panel:rgb(var(--glass-base) / .55);--glass-button:rgb(var(--glass-base) / .56);
+  --glass-spot:#065bb8;--glass-active:rgb(32 71 107 / .1);--glass-ink:#1b2a3a;
+  --glass-tint:.36;--glass-thumb:rgb(76 116 151 / .1);
+  --glass-raised:inset 0 1px 1px var(--glass-glint),inset 0 -1px 1px var(--glass-dim),
+    0 2px 4px rgb(21 43 66 / .04),0 6px 16px rgb(31 55 83 / .065);
+  --muted:#52657b;--muted-deep:#3e5268;--mint:#166642;--mint-soft:#d6efdf;
+  --review-ink:#143445;--review-glow:#c1fbac;
+  --glass-backdrop:linear-gradient(127deg,#c0e4e9 0%,#e6f1f7 30%,#d2e2f7 61%,#f2e9e0 100%);
+}
+:root[data-web-ui][data-ui-style=glass][data-theme=dark] {
+  --glass-base:32 39 49;--glass-glint:rgb(255 255 255 / .34);--glass-edge:rgb(239 247 255 / .19);
+  --glass-dim:rgb(1 6 14 / .28);--glass-shadow:rgb(0 6 17 / .38);
+  --glass-panel:rgb(var(--glass-base) / .57);--glass-button:rgb(92 116 142 / .22);
+  --glass-spot:#91cbff;--glass-active:rgb(217 235 255 / .12);--glass-ink:#f6faff;
+  --glass-tint:.51;--glass-thumb:rgb(221 237 255 / .14);
+  --muted:#acbdd1;--muted-deep:#cedbe9;--mint:#a1efbb;--mint-soft:#255047;
+  --review-ink:#102331;--glass-backdrop:linear-gradient(135deg,#15363d,#0b1523 40%,#1d2e42 72%,#302739);
+}
+:root[data-web-ui][data-ui-style=glass] body {background:var(--glass-backdrop) fixed}
+/* Static cards sit over a smooth gradient. Only floating surfaces need to
+   continuously blur the content behind them during the page transition. */
+:root[data-web-ui][data-ui-style=glass] .app-shell :is(.panel,.stat-card,.stat-summary-card,.stat-panel,.payment-rule-card,.pay-block) {
+  -webkit-backdrop-filter:none;backdrop-filter:none;
+}
+:root[data-ui-style=glass] .app-shell :is(.calendar-panel,.study-day,.study-finance .panel,.calendar-month-highlights,.pt-settings-list,.pt-settings-quick,.calendar-layout-editor) {
+  background:var(--glass-panel);border:1px solid var(--glass-edge);
+  box-shadow:inset 0 1px 1px var(--glass-glint),0 8px 28px var(--glass-shadow);
+}
+:root[data-ui-style=glass] .app-shell .calendar-panel .cal-day:not(.has-shift,.selected) {
+  background:rgb(var(--glass-base) / .36);border-color:color-mix(in srgb,var(--border) 65%,transparent)}
+:root[data-ui-style=glass] .app-shell .calendar-panel .cal-day.cal-has-payout {border-color:var(--zmina-purple)}
+:root[data-ui-style=glass] .app-shell .calendar-panel .cal-day.selected {
+  border-color:var(--mint);box-shadow:0 0 0 1px var(--mint),inset 0 1px 1px var(--glass-glint)}
+:root[data-ui-style=glass] .app-shell .study-night {
+  background:linear-gradient(115deg,var(--review-ink),color-mix(in srgb,var(--review-ink) 78%,#3ba8a2));color:white}
+:root[data-ui-style=glass] .app-shell :is(.zmina-workspace-switcher .workspace-picker,.zmina-header-tools .theme-switch,
+  .calendar-layout-launch,.calendar-editor-jump,.study-period .cal-arrows,.zmina-primary-nav,.appearance-theme-options) {
+  background:var(--glass-button);border:1px solid var(--glass-edge);border-radius:99px;
+  box-shadow:var(--glass-raised);-webkit-backdrop-filter:none;backdrop-filter:none;
+}
+:root[data-ui-style=glass] .app-shell .workspace-icon,
+:root[data-ui-style=glass] .app-shell :is(.theme-option,.appearance-theme-options button,.calendar-payout-switch) {border-radius:99px}
+:root[data-ui-style=glass] .app-shell :is(.theme-option.active,.appearance-theme-options .selected) {
+  background:var(--glass-active);color:var(--glass-spot);box-shadow:inset 0 1px 1px var(--glass-edge)}
+:root[data-ui-style=glass] .app-shell .appearance-theme-options {padding:4px}
+:root[data-ui-style=glass] .app-shell .appearance-theme-options button {background-color:transparent;border-color:transparent}
+:root[data-ui-style=glass] .app-shell .cal-arrows button {background:none;border-color:transparent;border-radius:99px}
+:root[data-ui-style=glass] .app-shell .cal-arrows button:hover {background:var(--glass-active)}
+:root[data-ui-style=glass] .app-shell .cal-arrows .cal-today {padding-inline:6px;color:var(--glass-spot)}
+:root[data-ui-style=glass] .app-shell .calendar-view-options button.active {
+  color:var(--glass-spot);background:var(--glass-active);border-color:transparent}
+:root[data-ui-style=glass] .app-shell .calendar-view-options button:not(.active) {
+  background:transparent;border-color:transparent}
+:root[data-ui-style=glass] .app-shell .btn {border-radius:99px}
+:root[data-ui-style=glass][data-ui-gradient=off] .app-shell .btn-primary {
+  background:linear-gradient(175deg,#1272d4,#0354b6);color:white;box-shadow:inset 0 1px 1px #ffffff8a,0 4px 12px #1256912e}
+:root[data-ui-style=glass] .app-shell :is(.workspace-popover,.study-modal,.modal) {
+  background:rgb(var(--glass-base) / .78);border:1px solid var(--glass-edge);border-radius:26px;
+  -webkit-backdrop-filter:blur(28px) saturate(1.6);backdrop-filter:blur(28px) saturate(1.6);
+  box-shadow:inset 0 1px 1px var(--glass-glint),0 16px 56px var(--glass-shadow)}
+:root[data-ui-style=glass] .app-shell .study-modal .study-sheet>.panel {
+  border:0;background:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+:root[data-ui-style=glass] .study-modal::backdrop {background:rgb(10 17 34 / .28);backdrop-filter:blur(5px)}
+:root[data-ui-style=glass] .study-sheet .study-close {
+  width:38px;height:38px;top:10px;right:10px;background:rgb(var(--glass-base) / .18);box-shadow:var(--glass-raised)}
+@media(max-width:620px) {
+  :root[data-ui-style=glass] .app-shell .study-modal {width:calc(100% - 12px);margin:0 6px calc(6px + env(safe-area-inset-bottom)) auto;margin-top:auto}
+  :root[data-ui-style=glass] .app-shell .study-sheet .study-night {padding-top:46px}
+}
+@media(max-width:374px) {
+  :root[data-ui-style=glass] .app-shell .cal-arrows .cal-today {padding-inline:2px}
+}
+
+:root[data-ui-style=glass] .app-shell .zmina-primary-nav {overflow-y:hidden}
+:root[data-ui-style=glass] .zmina-primary-nav .b12-indicator {border-radius:99px}
+:root[data-ui-style=glass][data-ui-gradient=off] .zmina-primary-nav .b12-surface {background:var(--glass-active)}
+:root[data-ui-style=glass][data-ui-gradient=off] .app-shell .zmina-primary-nav button.active {color:var(--glass-spot)}
+
+:root[data-ui-style=glass] .b12-dock {
+  --pt-dock-optical-blur:calc(var(--lens-frost)*.47);
+  border-radius:50px;background:transparent;border-color:transparent;
+  box-shadow:0 3px 6px rgb(13 32 52 / .07),0 8px 28px var(--glass-shadow);
+}
+:root[data-ui-style=glass] .b12-dock .b12-indicator {border-radius:50px}
+:root[data-ui-style=glass] .b12-dock button {
+  color:var(--glass-ink);font-weight:600;font-size:11px;letter-spacing:-.02em;gap:4px}
+:root[data-ui-style=glass] .b12-dock button svg {width:25px;height:25px;stroke-width:1.85}
+:root[data-ui-style=glass] .b12-dock button.active {color:var(--glass-spot);font-weight:700}
+:root[data-ui-style=glass] .b12-dock button.active svg {stroke-width:2.15}
+:root[data-ui-style=glass] .b12-dock .b12-surface {background:transparent}
+:root[data-ui-style=glass] .app-shell .b12-dock .pt-dock-glass {
+  border:0;
+  box-shadow:inset 0 1px 1px var(--glass-glint),inset 0 -1px 1px var(--glass-edge),inset 0 -3px 7px var(--glass-dim);
+}
+:root[data-ui-style=glass] .app-shell .b12-dock>.pt-dock-glass {
+  inset:-1px;
+  background:linear-gradient(162deg,var(--glass-button),transparent 43%,rgb(var(--glass-base) / .14)),
+    rgb(var(--glass-base) / calc(var(--glass-tint) + (1 - var(--glass-tint))*var(--lens-alpha)/.75));
+  -webkit-backdrop-filter:blur(var(--lens-frost)) saturate(1.65);backdrop-filter:blur(var(--lens-frost)) saturate(1.65)}
+:root[data-ui-style=glass] .app-shell .b12-surface .pt-dock-glass {
+  background:var(--glass-thumb);
+  -webkit-backdrop-filter:blur(3px) saturate(1.5);backdrop-filter:blur(3px) saturate(1.5);
+  box-shadow:inset 0 1px 2px var(--glass-edge),inset 0 -1px 2px var(--glass-dim)}
+/* A very narrow, direction-dependent reflection on each curved rim. */
+:root[data-ui-style=glass] .app-shell .b12-dock .pt-dock-glass::before {
+  inset:0;padding:1px;border:0;opacity:1;mix-blend-mode:normal;
+  background:linear-gradient(148deg,var(--glass-glint) 5%,transparent 32%,var(--glass-dim) 58%,var(--glass-glint) 95%);
+  -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+  mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+  -webkit-mask-composite:xor;mask-composite:exclude;
+}
+:root[data-ui-style=glass] .app-shell .b12-dock .pt-dock-glass::after {
+  border:none;box-shadow:none;opacity:.4;
+  background:radial-gradient(ellipse 32% 54% at var(--pt-glint-x,25%) var(--pt-glint-y,0%),var(--glass-edge),transparent);
+}
+:root[data-ui-style=glass][data-ui-gradient=on] .b12-surface .pt-dock-glass::after {background:var(--pt-gradient);opacity:.22}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more) {
+  :root[data-web-ui][data-ui-style=glass] {
+    --glass-panel:var(--panel);--glass-button:var(--panel);--glass-backdrop:var(--page);
+    --glass-glint:transparent;--glass-edge:var(--border);--glass-spot:var(--text);
+  }
+  :root[data-web-ui][data-ui-style=glass] .app-shell :is(.b12-dock .pt-dock-glass,.workspace-popover,.study-modal,.modal,.panel,.calendar-month-highlights,.zmina-primary-nav) {
+    background:var(--panel)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+  :root[data-web-ui][data-ui-style=glass] .app-shell .b12-dock .b12-surface .pt-dock-glass {
+    background:var(--mint-soft)!important;border:1px solid var(--mint)}
+  :root[data-web-ui][data-ui-style=glass] .b12-dock .pt-dock-glass::after {display:none}
+  :root[data-web-ui][data-ui-style=glass] .study-modal::backdrop {background:#07152ad9;backdrop-filter:none}
+}
+@media(forced-colors:active) {
+  .b12-indicator {outline:2px solid Highlight}
+}
+
+/* Cache the large panes separately during desktop tab changes. */
+@media(min-width:900px) and (prefers-reduced-motion:no-preference) {
+  :root[data-web-ui][data-ui-style=glass] body {background-attachment:scroll}
+  :root[data-ui-style=glass] [data-screen=calendar] :is(.calendar-panel,.study-day,.calendar-month-highlights) {
+    transform:translateZ(0);
+  }
+}
