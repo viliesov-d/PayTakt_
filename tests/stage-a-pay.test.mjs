@@ -37,10 +37,13 @@ test('manual advance and remainder agree on the actual Pay page and calendar acr
     workspaceName:'Demo',loaded:true,settings:hourly,shifts,performance,dailyWages,
     targets:{},cashByMonth:{},salesByMonth:{},unitsByMonth:{},
   }))
-  const amounts=[...html.matchAll(/<strong>([^<]+)<\/strong>/g)].map(match=>match[1])
-  assert.ok(amounts.includes(moneyUA(94000)),'monthly total')
-  assert.ok(amounts.includes(moneyUA(30000)),'advance excludes post-15th independent overtime')
-  assert.ok(amounts.includes(moneyUA(64000)),'January remainder includes December overtime')
+  // The web layout allows a break before the currency, keeping the unit intact.
+  const amounts=[...html.matchAll(/<strong>([^<]+) <bdi class="money-unit">([^<]+)<\/bdi><\/strong>/g)]
+    .map(([,amount,unit])=>amount+' '+unit)
+  const shows=minor=>amounts.includes(moneyUA(minor).replace(/\s(?=\S+$)/u,' '))
+  assert.ok(shows(94000),'monthly total')
+  assert.ok(shows(30000),'advance excludes post-15th independent overtime')
+  assert.ok(shows(64000),'January remainder includes December overtime')
   assert.equal(shifts[1].overtimeExtra.status,'worked')
 })
 

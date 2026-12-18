@@ -10,6 +10,7 @@ import {MobileNavigation} from './components/MobileNavigation'
 import {WebMobileNavigation as OriginalTabs} from './components/WebMobileNavigation'
 import {MobileTabs,Indicator} from './web/Navigation'
 import {BrowserTabs} from './web/LiquidTabs'
+import {Amount} from './web/Amount'
 import {Period,DayDetails,moveFocus} from './web/Day'
 import {label as webLabel,filterLabel} from './web/labels'
 import {webRevision,webLayout,type ViewPeriod} from './web/design'
@@ -32,7 +33,7 @@ import {ACTIVITY_INTERVAL_MS,shouldRecordActivity} from './lib/activityPolicy'
 import {trackUserActivity} from './lib/activityTracker'
 import {
   createWorkspace, deleteWorkspace, demoShifts, ensureProfile, loadWorkspaces, subscribeTemplates, saveTemplate, deleteTemplate,
-  applyMonthlyPattern, shiftHours, shiftCount, validateDay, subscribeShifts, toDateKey, updateProfileTheme,
+  applyMonthlyPattern, shiftHours, shiftCount, validateDay, subscribeShifts, toDateKey, updateProfileTheme, comparableShift,
   type Shift, type DayType, type ShiftKind, type AdditionalShift, type ThemeChoice, type Workspace, type WorkspaceKind, type AccountingCurrency, accountingCurrencies,
   subscribeOvertimePreset, saveOvertimePreset,
 } from './lib/data'
@@ -394,7 +395,7 @@ function CalendarPage({ period, shifts, confirmedShifts, queuedShiftEdits, works
     }
     setInstantDay(null)
     setDraft(activeShift ? {...activeShift,additionalShifts:[...(activeShift.additionalShifts||[])]} : defaultShift(selected))
-    setStatus('')
+    if (changedDate || webRevision<18) setStatus('')
   },[
     selected,quickBusy,
     activeShift?.start,activeShift?.end,activeShift?.breakMinutes,activeShift?.status,
@@ -406,6 +407,22 @@ function CalendarPage({ period, shifts, confirmedShifts, queuedShiftEdits, works
     queuedShiftEdit?.state,queuedShiftEdit?.revision,
   ])
 
+  // The card shows a saved shift, while the editor may still hold a draft.
+  // Never commit hidden edits or a draft left over from another date.
+  const runDayAction=(action:()=>void)=>{
+    if (!selectedCalendarShift || draft.date!==selected || quickLock.current || busy || moneyBusy || queuedSyncIssue) return
+    let matches = false
+    try {
+      matches = comparableShift(draft)===comparableShift(selectedCalendarShift)
+    } catch {
+      // An incomplete edit (for example an empty start time) cannot be compared.
+    }
+    if (matches) return action()
+    setStatus(webLabel('Збережи зміни в редакторі дня, перш ніж продовжити.',
+      'Save your edits before continuing.', 'Сохрани изменения в редакторе дня перед продолжением.'))
+    setDayPanel('edit')
+  }
+
   const count = new Date(year,month+1,0).getDate()
   const offset = (new Date(year,month,1).getDay()+6)%7
   const cells = [...Array.from({length:offset},()=>null),...Array.from({length:count},(_,i)=>i+1)]
@@ -414,7 +431,7 @@ function CalendarPage({ period, shifts, confirmedShifts, queuedShiftEdits, works
   const calendarMetrics = useMemo(()=>buildMonthAnalytics(shifts,monthKey,paySettings,salesByMonth[monthKey]??0,unitsByMonth[monthKey]??0,performance,planTarget(monthKey,performance,monthlyTargets),cashByMonth[monthKey]??0,dailyWages),[shifts,monthKey,paySettings,salesByMonth,unitsByMonth,performance,monthlyTargets,cashByMonth,dailyWages])
   const target=planTarget(monthKey,performance,monthlyTargets)
   const progress=performance.enabled&&calendarMetrics.result?performanceProgress(calendarMetrics.result,performance,target,cashByMonth[monthKey]??0):null
-  const measure=(amount:number)=>performance.metric==='units'?amount.toLocaleString(presentationLocale()):moneyUA(amount)
+  const measure=(amount:number)=>performance.metric==='units'?amount.toLocaleString(presentationLocale()):<Amount value={amount}/>
   const paymentMarkers = useMemo(()=>payoutsInMonth(shifts,monthKey,paySettings,salesByMonth,unitsByMonth,performance,monthlyTargets,cashByMonth,dailyWages),[shifts,monthKey,paySettings,salesByMonth,unitsByMonth,performance,monthlyTargets,cashByMonth,dailyWages])
   const paymentsByDay = useMemo(()=>{
     const map=new Map<string,typeof paymentMarkers>()
@@ -752,7 +769,7 @@ function CalendarPage({ period, shifts, confirmedShifts, queuedShiftEdits, works
           <section className="panel calendar-plan-panel" aria-label="План і прогрес місяця">
             <div className="calendar-plan-heading"><span><Target size={21}/> <strong>{tr("Мій план")}</strong></span><b>{progress&&target>0?`${progress.percent.toLocaleString('uk-UA',{maximumFractionDigits:1})}%`:'—'}</b></div>
             <div className="calendar-plan-bar" role="progressbar" aria-label="Виконання плану" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100,Math.max(0,progress?.percent??0))}><span style={{width:`${Math.min(100,Math.max(0,progress?.percent??0))}%`}}/></div>
-            <div className="calendar-plan-values"><strong>{progress?measure(progress.actual):'—'}</strong><span>із {measure(target)}</span>{progress&&progress.bonus>0&&<b>+{moneyUA(progress.bonus)} премії</b>}</div>
+            <div className="calendar-plan-values"><strong>{progress?measure(progress.actual):'—'}</strong><span>із {measure(target)}</span>{progress&&progress.bonus>0&&<b>+<Amount value={progress.bonus}/> премії</b>}</div>
             {target===0&&<button type="button" className="link-button" onClick={onGoStatistics}>{tr("Встановити план")}</button>}
           </section>
         </div>}
@@ -760,13 +777,23 @@ function CalendarPage({ period, shifts, confirmedShifts, queuedShiftEdits, works
           <div className="calendar-month-highlights" key={monthKey} aria-label="Показники вибраного місяця">
             <div><span>{tr("Відпрацьовано")}</span><strong>{calendarMetrics.workedHours.toLocaleString('uk-UA',{maximumFractionDigits:2})} год</strong></div>
             {(visible.overtimeSettings||calendarMetrics.overtimeHours>0)&&<div><span>{tr("Понаднормові")}</span><strong>{calendarMetrics.overtimeHours.toLocaleString('uk-UA',{maximumFractionDigits:2})} год</strong></div>}
-            <div><span>{tr("Нараховано")}</span><strong>{calendarMetrics.result?moneyUA(calendarMetrics.result.gross):'—'}</strong></div>
+            <div><span>{tr("Нараховано")}</span><strong>{calendarMetrics.result?<Amount value={calendarMetrics.result.gross}/>:'—'}</strong></div>
             <button type="button" onClick={onGoStatistics} className="calendar-stats-action"><TrendingUp size={19}/> {tr("Статистика")} <ArrowUpRight size={16}/></button>
           </div>
         </div>}
       </div>
       {layout.visible.editor&&<div className="calendar-day-slot">
         <DayDetails active={webLayout} date={selected} shift={selectedCalendarShift} status={selectedDayStatus}
+          actions={webRevision>=18 ? {
+            disabled:quickBusy||busy||moneyBusy||draft.date!==selected||!!queuedSyncIssue,
+            error:queuedSyncIssue ? webLabel('Дії заблоковано. Перевір синхронізацію в «Налаштування» → «Дані та оновлення».',
+              'Actions locked. Check sync in Settings → Data and updates.',
+              'Действия заблокированы. Проверь синхронизацию в «Настройки» → «Данные и обновления».') : status,
+            onWorked:()=>runDayAction((performance.manualDailyPay||cashPrefs.enabled)&&draft.status!=='worked'
+              ? ()=>setDayPanel('edit') : quickStatus),
+            onOvertime:()=>runDayAction(quickOvertime),
+            preset:visible.overtimeButton ? overtimePreset : undefined,
+          } : undefined}
           panel={dayPanel} change={setDayPanel} settings={paySettings} performance={performance}
           wage={dailyWages[selected]} payments={showPayouts ? selectedPayments : []} onMoney={onGoStatistics}>
       <section id="calendar-day-editor" className="panel editor-panel day-editor-v2" aria-label="Редактор дня">
@@ -774,7 +801,7 @@ function CalendarPage({ period, shifts, confirmedShifts, queuedShiftEdits, works
           <div><div className="eyebrow">{tr("ОБРАНИЙ ДЕНЬ")}</div><h3 key={selected}>{dateFormat.format(new Date(selected+'T12:00'))}</h3></div>
           <div className="editor-icon"><CalendarDays size={22}/></div>
         </div>
-        {selectedPayments.length>0&&showPayouts&&<div className="editor-payouts"><strong><Wallet size={16}/> {tr("Заплановані виплати")}</strong>{selectedPayments.map(item=><div key={item.id}><span>{item.title}<small>За {item.sourceMonth}</small></span><b>{item.amount===null?'Ще без суми':moneyUA(item.amount)}</b></div>)}<small>{tr("Прогноз, а не підтверджена виплата.")}</small></div>}
+        {selectedPayments.length>0&&showPayouts&&<div className="editor-payouts"><strong><Wallet size={16}/> {tr("Заплановані виплати")}</strong>{selectedPayments.map(item=><div key={item.id}><span>{item.title}<small>За {item.sourceMonth}</small></span><b>{item.amount===null?'Ще без суми':<Amount value={item.amount}/>}</b></div>)}<small>{tr("Прогноз, а не підтверджена виплата.")}</small></div>}
         <div className="day-editor-simplified">
           <div className="day-action-section">
             <strong className="day-action-label">{tr("Який це день?")}</strong>
