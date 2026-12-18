@@ -1,13 +1,19 @@
-import {useEffect,useId,useRef,useState} from 'react'
+import {useEffect,useId,useRef,useState,type ReactNode} from 'react'
 import {makeGlassDisplacementMap,type GlassMap} from '../lib/glassOptics'
 
-type Props={radius:number;strength?:number;dock?:boolean;reflectiveRim?:boolean}
+type Props={
+  radius:number;strength?:number;dock?:boolean;reflectiveRim?:boolean
+  optics?:{
+    map:(width:number,height:number,strength:number)=>GlassMap|null
+    fallback:ReactNode
+  }
+}
 
 /** A purely visual material layer: buttons and form inputs stay normal DOM controls.
- * Chromium's SVG backdrop filter refracts live content; other engines use frosted CSS.
+ * Chromium refracts the live backdrop. Other engines can render a local reflection.
  * ResizeObserver rebuilds the displacement map only when the surface changes shape.
  */
-export function OpticalGlass({radius,strength=30,dock=false,reflectiveRim=false}:Props){
+export function OpticalGlass({radius,strength=30,dock=false,reflectiveRim=false,optics}:Props){
   const id='pt-lens-'+useId().replace(/[^a-zA-Z0-9_-]/g,'')
   const surface=useRef<HTMLSpanElement|null>(null)
   const [map,setMap]=useState<GlassMap|null>(null)
@@ -34,7 +40,10 @@ export function OpticalGlass({radius,strength=30,dock=false,reflectiveRim=false}
       const width=Math.round(box.width),height=Math.round(box.height)
       if(width===measuredW&&height===measuredH)return
       measuredW=width;measuredH=height
-      try{setMap(makeGlassDisplacementMap(width,height,radius,undefined,dock,strength,reflectiveRim))}
+      try{
+        setMap(optics ? optics.map(width,height,strength)
+          : makeGlassDisplacementMap(width,height,radius,undefined,dock,strength,reflectiveRim))
+      }
       catch{setMap(null)} // The frosted fallback still works on weak WebViews.
     }
     const schedule=()=>{
@@ -67,7 +76,7 @@ export function OpticalGlass({radius,strength=30,dock=false,reflectiveRim=false}
       host.removeEventListener('pointermove',pointer)
       host.removeEventListener('pointerleave',reset)
     }
-  },[radius,dock,strength,reflectiveRim])
+  },[radius,dock,strength,reflectiveRim,optics])
 
   // Only the OUTER dock lens gets adjustable blur. The moving thumb keeps
   // its original crisp refraction, as do every other optical surface.
@@ -90,6 +99,7 @@ export function OpticalGlass({radius,strength=30,dock=false,reflectiveRim=false}
       style={svgFilter?{backdropFilter:svgFilter,WebkitBackdropFilter:svgFilter}:undefined}
       aria-hidden="true">
       {dock&&<span className="pt-dock-sheen"/>}
+      {!map&&optics?.fallback}
     </span>
   </>
 }
